@@ -81,6 +81,10 @@ export default function Page() {
   const [mapReady, setMapReady]     = useState(false);
   const [dataState, setDataState]   = useState<"loading" | "ok" | "error">("loading");
   const [locating, setLocating]     = useState(false);
+  // The map's current viewport — the sidebar list follows it (only pins you can
+  // see, nearest the centre first) unless the reader asks for every site.
+  const [viewport, setViewport]     = useState<{ s: number; w: number; n: number; e: number; lat: number; lng: number } | null>(null);
+  const [inViewOnly, setInViewOnly] = useState(true);
 
   // ── LIVE DATA ─────────────────────────────────────────────────────────────
   // Pull sites from the news-site backend so they can be managed from one admin.
@@ -165,6 +169,17 @@ export default function Page() {
           })
         : L.layerGroup();
       map.addLayer(clusterRef.current);
+
+      // Keep the sidebar in step with what's on screen (moveend also fires
+      // after zooms, flyTo and resizes).
+      const syncViewport = () => {
+        try {
+          const b = map.getBounds(); const c = map.getCenter();
+          setViewport({ s: b.getSouth(), w: b.getWest(), n: b.getNorth(), e: b.getEast(), lat: c.lat, lng: c.lng });
+        } catch { /* zero-size map (hidden tab) — try again on the next move */ }
+      };
+      map.on("moveend", syncViewport);
+      syncViewport();
 
       setMapReady(true);
     }
@@ -433,6 +448,35 @@ export default function Page() {
      s.address.toLowerCase().includes(search.toLowerCase()))
   );
 
+  // Sidebar list: by default only the pins inside the map view, nearest the
+  // centre first, so the list moves with the map. A search looks everywhere
+  // (so you can find a project that's off-screen).
+  const searching = search.trim() !== "";
+  const followMap = inViewOnly && !searching && !!viewport;
+  const inView = (s: DevelopmentSite) => !!viewport &&
+    s.lat >= viewport.s && s.lat <= viewport.n && s.lng >= viewport.w && s.lng <= viewport.e;
+  const listSites = followMap
+    ? (() => {
+        const k = Math.cos((viewport!.lat * Math.PI) / 180);
+        const d = (s: DevelopmentSite) => (s.lat - viewport!.lat) ** 2 + ((s.lng - viewport!.lng) * k) ** 2;
+        return filteredSites.filter(inView).sort((a, b) => d(a) - d(b));
+      })()
+    : filteredSites;
+  const listMode = { followMap, inViewOnly, searching, totalMatching: filteredSites.length, viewport };
+
+  // Hovering a row in the list points out its pin on the map (when the pin is
+  // drawn on its own rather than folded into a cluster bubble).
+  function hoverSite(site: DevelopmentSite | null) {
+    Object.values(markersRef.current).forEach((m: any) => m?.closeTooltip?.());
+    if (!site) return;
+    const m = markersRef.current[site.id];
+    const cluster = clusterRef.current;
+    try {
+      const shown = cluster?.getVisibleParent ? cluster.getVisibleParent(m) === m : !!m?._map;
+      if (shown) m.openTooltip();
+    } catch { /* marker not on the map */ }
+  }
+
   const sans = { fontFamily: "Arial, Helvetica, sans-serif" };
   const sheetOpen = sheet !== "hidden";
 
@@ -515,7 +559,8 @@ export default function Page() {
               </div>
             ) : (
               <SiteList
-                filteredSites={filteredSites} allSites={SITES}
+                filteredSites={listSites} allSites={SITES}
+                listMode={listMode} onToggleInView={() => setInViewOnly(v => !v)} onHover={hoverSite}
                 activeFilters={activeFilters} search={search} selected={selected}
                 onSearch={setSearch} onToggleFilter={toggleFilter}
                 onToggleAll={() => setActiveFilters(p => p.size === ALL_STATUSES.length ? new Set() : new Set(ALL_STATUSES))}
@@ -575,7 +620,8 @@ export default function Page() {
                 </div>
                 <div className="flex-1 overflow-hidden flex flex-col min-h-0">
                   <SiteList
-                    filteredSites={filteredSites} allSites={SITES}
+                    filteredSites={listSites} allSites={SITES}
+                    listMode={listMode} onToggleInView={() => setInViewOnly(v => !v)}
                     activeFilters={activeFilters} search={search} selected={selected}
                     onSearch={setSearch} onToggleFilter={toggleFilter}
                     onToggleAll={() => setActiveFilters(p => p.size === ALL_STATUSES.length ? new Set() : new Set(ALL_STATUSES))}
@@ -823,9 +869,20 @@ function SiteDetail({ site, articleShared, onClose, onPdf }: { site: Development
 }
 
 // ── SITE LIST ─────────────────────────────────────────────────────────────────
-function SiteList({ filteredSites, allSites, activeFilters, search, selected, onSearch, onToggleFilter, onToggleAll, onSelect, dataState, onRetry }: {
+type ListMode = {
+  followMap: boolean;     // list is limited to the map viewport right now
+  inViewOnly: boolean;    // reader's preference (a search overrides it)
+  searching: boolean;
+  totalMatching: number;  // sites passing the filters/search, anywhere
+  viewport: unknown;
+};
+
+function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, activeFilters, search, selected, onSearch, onToggleFilter, onToggleAll, onSelect, dataState, onRetry }: {
   filteredSites: DevelopmentSite[];
   allSites: DevelopmentSite[];
+  listMode: ListMode;
+  onToggleInView: () => void;
+  onHover?: (s: DevelopmentSite | null) => void;
   activeFilters: Set<SiteStatus>;
   search: string;
   selected: DevelopmentSite | null;
@@ -839,6 +896,9 @@ function SiteList({ filteredSites, allSites, activeFilters, search, selected, on
   const sans = { fontFamily: "Arial, Helvetica, sans-serif" };
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtered = activeFilters.size < ALL_STATUSES.length;
+  // When the map moves, jump the list back to the top (nearest the centre).
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (listMode.followMap && listRef.current) listRef.current.scrollTop = 0; }, [listMode.viewport, listMode.followMap]);
 
   return (
     <div className="flex flex-col flex-1 overflow-hidden min-h-0" style={sans}>
@@ -883,12 +943,21 @@ function SiteList({ filteredSites, allSites, activeFilters, search, selected, on
         </div>
       )}
 
-      <div className="px-4 py-1.5 border-y border-black/5 shrink-0">
+      <div className="px-4 py-1.5 border-y border-black/5 shrink-0 flex items-center justify-between gap-2">
         <span className="text-[10px] font-semibold uppercase tracking-widest text-black/40">
-          {filteredSites.length} of {allSites.length} sites
+          {listMode.followMap
+            ? `${filteredSites.length} in this view`
+            : listMode.searching
+              ? `${filteredSites.length} match${filteredSites.length === 1 ? "" : "es"} on the whole map`
+              : `${filteredSites.length} of ${allSites.length} sites`}
         </span>
+        {!listMode.searching && allSites.length > 0 && (
+          <button onClick={onToggleInView} className="text-[10px] font-semibold hover:opacity-70 whitespace-nowrap" style={{ color: BRAND }}>
+            {listMode.inViewOnly ? `Show all ${listMode.totalMatching}` : "Only what’s on the map"}
+          </button>
+        )}
       </div>
-      <div className="flex-1 overflow-y-auto min-h-0">
+      <div ref={listRef} className="flex-1 overflow-y-auto min-h-0" onMouseLeave={() => onHover?.(null)}>
         {filteredSites.length === 0 && (
           allSites.length === 0 && dataState === "loading" ? (
             <div className="px-4 py-8 text-center text-xs text-black/40">Loading development projects…</div>
@@ -896,6 +965,11 @@ function SiteList({ filteredSites, allSites, activeFilters, search, selected, on
             <div className="px-4 py-8 text-center text-xs text-black/50">
               Couldn&apos;t load development projects.{" "}
               <button onClick={onRetry} className="font-semibold underline" style={{ color: BRAND }}>Retry</button>
+            </div>
+          ) : listMode.followMap && listMode.totalMatching > 0 ? (
+            <div className="px-4 py-8 text-center text-xs text-black/40">
+              No projects on this part of the map.<br />Zoom out or pan, or{" "}
+              <button onClick={onToggleInView} className="font-semibold underline" style={{ color: BRAND }}>show all {listMode.totalMatching}</button>.
             </div>
           ) : (
             <div className="px-4 py-8 text-center text-xs text-black/40">No sites match your filters.</div>
@@ -906,6 +980,7 @@ function SiteList({ filteredSites, allSites, activeFilters, search, selected, on
           const isActive = selected?.id === site.id;
           return (
             <button key={site.id} onClick={() => onSelect(site)}
+              onMouseEnter={() => onHover?.(site)}
               className={`w-full text-left px-4 py-3 border-b border-black/5 transition-colors ${isActive ? "bg-neutral-50 border-l-2" : "hover:bg-black/[0.02]"}`}
               style={isActive ? { borderLeftColor: BRAND } : {}}>
               <div className="flex items-start justify-between gap-2">
