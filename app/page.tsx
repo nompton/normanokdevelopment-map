@@ -132,6 +132,16 @@ export default function Page() {
     function initMap(L: any) {
       const map = L.map(mapRef.current!, { scrollWheelZoom: true, zoomControl: false })
         .setView(SITE.center, SITE.zoom);
+      // ?v=lat,lng,zoom restores a shared/reloaded view. A ?site= deep link
+      // wins (it flies to the pin itself).
+      try {
+        const q = new URLSearchParams(window.location.search);
+        const [vl, vg, vz] = (q.get("v") || "").split(",").map(Number);
+        if (!q.get("site") && Number.isFinite(vl) && Number.isFinite(vg) && Number.isFinite(vz)
+            && Math.abs(vl) <= 90 && Math.abs(vg) <= 180 && vz >= 3 && vz <= 19) {
+          map.setView([vl, vg], vz, { animate: false });
+        }
+      } catch { /* bad ?v= — keep the city view */ }
       mapInstanceRef.current = map;
 
       L.control.zoom({ position: "bottomright" }).addTo(map);
@@ -179,6 +189,16 @@ export default function Page() {
         } catch { /* zero-size map (hidden tab) — try again on the next move */ }
       };
       map.on("moveend", syncViewport);
+      // Keep the view in the address bar once the reader moves the map, so a
+      // copied link (or a reload) opens on the same area and list.
+      map.on("moveend", () => {
+        try {
+          const c = map.getCenter();
+          const u = new URL(window.location.href);
+          u.searchParams.set("v", `${c.lat.toFixed(5)},${c.lng.toFixed(5)},${map.getZoom()}`);
+          window.history.replaceState(window.history.state, "", u.toString().replace(/%2C/gi, ","));
+        } catch { /* hidden tab — skip */ }
+      });
       syncViewport();
 
       setMapReady(true);
@@ -310,7 +330,7 @@ export default function Page() {
     const u = new URL(window.location.href);
     if (selected) u.searchParams.set("site", selected.id);
     else u.searchParams.delete("site");
-    window.history.replaceState(null, "", u.toString());
+    window.history.replaceState(null, "", u.toString().replace(/%2C/gi, ","));
   }, [selected]);
 
   // ── FILTER MARKERS ────────────────────────────────────────────────────────
