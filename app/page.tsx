@@ -597,7 +597,7 @@ export default function Page() {
               onClick={() => setSheet("list")}
               className="md:hidden absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-2 px-5 py-2.5 rounded-full shadow-lg text-sm font-semibold z-[1000]"
               style={{ background: BRAND, color: "white" }}>
-              ☰ Sites
+              ☰ {followMap ? `${listSites.length} site${listSites.length === 1 ? "" : "s"} here` : "Sites"}
             </button>
           )}
 
