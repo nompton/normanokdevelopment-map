@@ -482,7 +482,11 @@ export default function Page() {
         return filteredSites.filter(inView).sort((a, b) => d(a) - d(b));
       })()
     : filteredSites;
-  const listMode = { followMap, inViewOnly, searching, totalMatching: filteredSites.length, viewport };
+  // Stage counts in the filter panel follow the list: pins in the map view
+  // while the list follows the map, otherwise the whole map.
+  const countBase = followMap ? SITES.filter(inView) : SITES;
+  const stageCounts = countBase.reduce((m, s) => { m[s.status] = (m[s.status] || 0) + 1; return m; }, {} as Record<string, number>);
+  const listMode = { followMap, inViewOnly, searching, totalMatching: filteredSites.length, viewport, stageCounts };
 
   // Hovering a row in the list points out its pin on the map (when the pin is
   // drawn on its own rather than folded into a cluster bubble).
@@ -895,6 +899,7 @@ type ListMode = {
   searching: boolean;
   totalMatching: number;  // sites passing the filters/search, anywhere
   viewport: unknown;
+  stageCounts: Record<string, number>; // pins per stage, in view or overall
 };
 
 function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, activeFilters, search, selected, onSearch, onToggleFilter, onToggleAll, onSelect, dataState, onRetry }: {
@@ -943,7 +948,7 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
           <div className="grid grid-cols-2 gap-1 mb-1.5">
             {ALL_STATUSES.map(status => {
               const cfg = STATUS_CONFIG[status];
-              const count = allSites.filter(s => s.status === status).length;
+              const count = listMode.stageCounts[status] || 0;
               const active = activeFilters.has(status);
               return (
                 <button key={status} onClick={() => onToggleFilter(status)} title={cfg.tip}
@@ -957,9 +962,12 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
               );
             })}
           </div>
-          <button onClick={onToggleAll} className="text-[10px] font-medium hover:opacity-70" style={{ color: BRAND }}>
-            {activeFilters.size === ALL_STATUSES.length ? "clear all" : "select all"}
-          </button>
+          <div className="flex items-center justify-between gap-2">
+            <button onClick={onToggleAll} className="text-[10px] font-medium hover:opacity-70" style={{ color: BRAND }}>
+              {activeFilters.size === ALL_STATUSES.length ? "clear all" : "select all"}
+            </button>
+            <span className="text-[10px] text-black/35">{listMode.followMap ? "counts for this view" : "counts for the whole map"}</span>
+          </div>
         </div>
       )}
 
