@@ -32,6 +32,14 @@ const STATUS_LABEL = {
   'proposed': 'Proposed', 'planned': 'Planned', 'under-construction': 'Under construction',
   'completed': 'Completed', 'cancelled': 'Cancelled', 'no-plans': 'No active plans', 'closed': 'Closed',
 }
+// "Closed Nov 2026" for a closed business with a known date; else the stage name.
+function statusText(p) {
+  const base = STATUS_LABEL[p.status] || 'Development'
+  const m = p.status === 'closed' && String(p.closedOn || '').match(/^(\d{4})-(\d{2})(?:-(\d{2}))?$/)
+  if (!m) return base
+  const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m[2] - 1]
+  return `${base} ${m[3] ? `${mon} ${+m[3]}, ${m[1]}` : `${mon} ${m[1]}`}`
+}
 
 // Fetch this host's development sites from the news backend, with a short timeout
 // and edge caching, so one slow/unreachable API never hangs a map page load.
@@ -99,13 +107,13 @@ export async function onRequest(context) {
   const title = proj ? `${proj.name} — ${m.name} Map` : `${m.name} Map — ${m.place}`
   const ogTitle = proj ? `${proj.name} — ${m.name} Map` : `${m.name} Map`
   const desc = proj
-    ? `${proj.name}${proj.address ? ` · ${proj.address}` : ''} — ${STATUS_LABEL[proj.status] || 'Development'} in ${m.place}.${projDesc ? ' ' + projDesc : ''}`.slice(0, 300)
+    ? `${proj.name}${proj.address ? ` · ${proj.address}` : ''} — ${statusText(proj)} in ${m.place}.${projDesc ? ' ' + projDesc : ''}`.slice(0, 300)
     : mapDesc
   // Pins with no written description still get a useful card: where it stands,
   // where it is, and the latest story about it.
   const latest = proj ? [...(proj.articles || [])].sort((a, b) => (Date.parse(b && b.date) || 0) - (Date.parse(a && a.date) || 0))[0] : null
   const projFallback = proj
-    ? [`${STATUS_LABEL[proj.status] || 'Development'}${proj.address ? ` · ${proj.address}` : ''}.`, latest && latest.title ? `Latest: ${latest.title}.` : `Track development projects across ${m.place}.`].join(' ')
+    ? [`${statusText(proj)}${proj.address ? ` · ${proj.address}` : ''}.`, latest && latest.title ? `Latest: ${latest.title}.` : `Track development projects across ${m.place}.`].join(' ')
     : ''
   const ogDesc = proj ? (projDesc.slice(0, 200) || projFallback) : `Track development projects across ${m.place}.`
   const canonical = proj ? `${m.url}/?site=${encodeURIComponent(proj.id)}` : m.url

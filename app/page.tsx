@@ -42,12 +42,27 @@ function markerIcon(L: any, dot: string, selected: boolean) {
   return L.divIcon({ className: "", html: markerHtml(dot, selected), iconSize: [s, s], iconAnchor: [a, a] });
 }
 
-function StatusBadge({ status }: { status: SiteStatus }) {
+// "2026-11-14" → "Nov 14, 2026"; "2026-11" → "Nov 2026" (parsed by hand so
+// no time zone can shift the day).
+function closedOnLabel(v?: string): string {
+  const m = String(v || "").match(/^(\d{4})-(\d{2})(?:-(\d{2}))?$/);
+  if (!m) return "";
+  const mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+m[2] - 1];
+  return m[3] ? `${mon} ${+m[3]}, ${m[1]}` : `${mon} ${m[1]}`;
+}
+// Stage label, with the closing date for a closed business ("Closed Nov 2026").
+function statusLabel(site: Pick<DevelopmentSite, "status" | "closedOn">): string {
+  const base = STATUS_CONFIG[site.status]?.label || "Development";
+  const when = site.status === "closed" ? closedOnLabel(site.closedOn) : "";
+  return when ? `${base} ${when}` : base;
+}
+
+function StatusBadge({ status, closedOn }: { status: SiteStatus; closedOn?: string }) {
   const cfg = STATUS_CONFIG[status];
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${cfg.color}`}>
       <span className="w-1.5 h-1.5 rounded-full" style={{ background: cfg.dot }} />
-      {cfg.label}
+      {statusLabel({ status, closedOn })}
     </span>
   );
 }
@@ -121,7 +136,7 @@ export default function Page() {
     document.title = selected ? `${selected.name} — ${SITE.name} Map` : `${SITE.name} Map — ${SITE.place}`;
     const desc = document.querySelector('meta[name="description"]');
     if (desc) desc.setAttribute("content", selected
-      ? `${selected.name}${selected.address ? ` · ${selected.address}` : ""} — ${STATUS_CONFIG[selected.status]?.label || "Development"} in ${SITE.place}.${selected.description ? " " + selected.description.replace(/\s+/g, " ").trim() : ""}`.slice(0, 300)
+      ? `${selected.name}${selected.address ? ` · ${selected.address}` : ""} — ${statusLabel(selected)} in ${SITE.place}.${selected.description ? " " + selected.description.replace(/\s+/g, " ").trim() : ""}`.slice(0, 300)
       : `Interactive map of commercial and residential development projects across ${SITE.place}. Track proposed, planned, and under-construction projects with site plans and coverage from ${SITE.name}.`);
     const icon = SITE.key === "norman" ? "/icon.png" : `/icon-${SITE.key}.png`;
     document.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]')
@@ -842,7 +857,7 @@ function SiteDetail({ site, articleShared, onClose, onPdf }: { site: Development
           href={[...site.articles].sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0))[0]?.url} />
       )}
       <div className="px-4 pt-4 pb-2">
-        <StatusBadge status={site.status} />
+        <StatusBadge status={site.status} closedOn={site.closedOn} />
         <h2 className="mt-2 text-base font-bold text-neutral-900 leading-snug">{site.name}</h2>
         <p className="mt-0.5 text-xs text-black/50">{site.address}</p>
         <button
@@ -1019,7 +1034,7 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
                 <span className="w-2.5 h-2.5 rounded-full shrink-0 mt-1" style={{ background: cfg.dot }} />
               </div>
               <div className="mt-0.5 text-xs text-black/50 truncate">{site.address}</div>
-              <div className="mt-1.5"><StatusBadge status={site.status} /></div>
+              <div className="mt-1.5"><StatusBadge status={site.status} closedOn={site.closedOn} /></div>
             </button>
           );
         })}

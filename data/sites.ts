@@ -36,6 +36,7 @@ export interface DevelopmentSite {
   articles: Article[];
   planPdf?: string;
   image?: string; // newest linked story's cover photo (from /api/sites)
+  closedOn?: string; // status "closed": when it shut down, "YYYY-MM-DD" or "YYYY-MM"
 }
 
 export const SITES: DevelopmentSite[] = [
