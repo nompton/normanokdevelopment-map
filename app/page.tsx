@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SITES as BUNDLED_SITES, DevelopmentSite, SiteStatus } from "../data/sites";
 import { resolveMapSite } from "../data/mapSite";
-import { fetchParcels, slugFromArticles, leadSignal, usd, num, fmtMonth, distMeters, cleanAddr, Parcel } from "../data/atlas";
+import { fetchParcels, fetchTenantIndex, slugFromArticles, leadSignal, usd, num, fmtMonth, distMeters, cleanAddr, Parcel } from "../data/atlas";
 
 // Module-level brand colour (used by SiteDetail/SiteList too). Resolved from the
 // build-time NEXT_PUBLIC_MAP_SITE; the header/center also re-resolve per render.
@@ -494,10 +494,26 @@ export default function Page() {
     setActiveFilters(prev => { const n = new Set(prev); n.has(s) ? n.delete(s) : n.add(s); return n; });
   }
 
+  // Tenants in each pin's building (from ATLAS), loaded the first time a reader searches.
+  const [tenantIndex, setTenantIndex] = useState<Record<string, string[]> | null>(null);
+  useEffect(() => {
+    if (search.trim() === "" || tenantIndex) return;
+    let alive = true;
+    fetchTenantIndex(SITE.key).then(ix => { if (alive) setTenantIndex(ix); });
+    return () => { alive = false; };
+  }, [search, tenantIndex, SITE.key]);
+  const q = search.trim().toLowerCase();
+  const tenantHits: Record<string, string> = {};
+  if (q.length >= 3 && tenantIndex) {
+    for (const [id, names] of Object.entries(tenantIndex)) {
+      const hit = names.find(n => n.toLowerCase().includes(q));
+      if (hit) tenantHits[id] = hit;
+    }
+  }
   const filteredSites = SITES.filter(s =>
     activeFilters.has(s.status) &&
     (search === "" || s.name.toLowerCase().includes(search.toLowerCase()) ||
-     s.address.toLowerCase().includes(search.toLowerCase()))
+     s.address.toLowerCase().includes(search.toLowerCase()) || !!tenantHits[s.id])
   );
 
   // Sidebar list: by default only the pins inside the map view, nearest the
@@ -617,7 +633,7 @@ export default function Page() {
               <SiteList
                 filteredSites={listSites} allSites={SITES}
                 listMode={listMode} onToggleInView={() => setInViewOnly(v => !v)} onHover={hoverSite}
-                activeFilters={activeFilters} search={search} selected={selected}
+                activeFilters={activeFilters} search={search} selected={selected} tenantHits={tenantHits}
                 onSearch={setSearch} onToggleFilter={toggleFilter}
                 onToggleAll={() => setActiveFilters(p => p.size === ALL_STATUSES.length ? new Set() : new Set(ALL_STATUSES))}
                 onSelect={flyTo}
@@ -678,7 +694,7 @@ export default function Page() {
                   <SiteList
                     filteredSites={listSites} allSites={SITES}
                     listMode={listMode} onToggleInView={() => setInViewOnly(v => !v)}
-                    activeFilters={activeFilters} search={search} selected={selected}
+                    activeFilters={activeFilters} search={search} selected={selected} tenantHits={tenantHits}
                     onSearch={setSearch} onToggleFilter={toggleFilter}
                     onToggleAll={() => setActiveFilters(p => p.size === ALL_STATUSES.length ? new Set() : new Set(ALL_STATUSES))}
                     onSelect={(site) => { flyTo(site); setSheet("detail"); }}
@@ -1019,7 +1035,7 @@ type ListMode = {
   stageCounts: Record<string, number>; // pins per stage, in view or overall
 };
 
-function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, activeFilters, search, selected, onSearch, onToggleFilter, onToggleAll, onSelect, dataState, onRetry }: {
+function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, activeFilters, search, selected, tenantHits = {}, onSearch, onToggleFilter, onToggleAll, onSelect, dataState, onRetry }: {
   filteredSites: DevelopmentSite[];
   allSites: DevelopmentSite[];
   listMode: ListMode;
@@ -1027,6 +1043,7 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
   onHover?: (s: DevelopmentSite | null) => void;
   activeFilters: Set<SiteStatus>;
   search: string;
+  tenantHits?: Record<string, string>;
   selected: DevelopmentSite | null;
   onSearch: (s: string) => void;
   onToggleFilter: (s: SiteStatus) => void;
@@ -1133,6 +1150,7 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
                 <span className="w-2.5 h-2.5 rounded-full shrink-0 mt-1" style={{ background: cfg.dot }} />
               </div>
               <div className="mt-0.5 text-xs text-black/50 truncate">{site.address}</div>
+              {tenantHits[site.id] && <div className="mt-0.5 text-xs font-medium text-neutral-700 truncate">{tenantHits[site.id]} is here</div>}
               <div className="mt-1.5"><StatusBadge status={site.status} closedOn={site.closedOn} /></div>
             </button>
           );

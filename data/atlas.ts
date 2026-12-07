@@ -145,3 +145,30 @@ export async function fetchParcels(slug: string, siteKey: string): Promise<Parce
   } catch { return []; }
 }
 
+
+// Pin id -> current tenant names recorded in ATLAS for that pin's own parcels
+// (suites in a strip, a mall, an office building). Lets the map's search find
+// "Velvet Nail Lounge" at the 1300 W Lindsey retail strip. One site-wide call,
+// made the first time a reader searches.
+export async function fetchTenantIndex(siteKey: string): Promise<Record<string, string[]>> {
+  const county = siteKey === "noble" ? "norman" : siteKey;
+  try {
+    const r = await fetch(`${ATLAS}/api/public/development?site=${encodeURIComponent(county)}`);
+    const d = await r.json();
+    if (d.site && d.site !== county) return {};
+    const byAcct = new Map<string, string[]>();
+    for (const p of d.posts || []) for (const pc of p.parcels || []) {
+      const names = (pc.tenants || []).map((t: { tenant: string | null }) => t.tenant).filter(Boolean) as string[];
+      if (names.length) byAcct.set(String(pc.account), names);
+    }
+    const out: Record<string, string[]> = {};
+    for (const pin of d.pins || []) {
+      if (pin.newsSite && pin.newsSite !== siteKey) continue;
+      const names = [...new Set((pin.accounts || []).flatMap((a: string) => byAcct.get(String(a)) || []))] as string[];
+      if (names.length) out[pin.id] = names;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
