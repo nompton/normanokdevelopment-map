@@ -998,6 +998,8 @@ function SiteDetail({ site, articleShared, onClose, onPdf, allSites = [], onGo }
                     </a>
                   ))}
                 </div>
+                <a href={new URL(`/project/${encodeURIComponent(site.id)}`, SITE.homeUrl).href} target="_blank" rel="noopener noreferrer"
+                  className="mt-2.5 inline-block text-xs font-semibold hover:underline" style={{ color: BRAND }}>Full project page →</a>
               </div>
             )}
             {other.length > 0 && (
