@@ -519,6 +519,26 @@ export default function Page() {
     if (selected && !activeFilters.has(selected.status)) setSelected(null);
   }, [shownKey, activeFilters, selected, SITES, mapReady]);
 
+  // After a pause in typing, frame what the search found: one match centres on
+  // it, a handful fits them all. Nothing moves for an empty or very broad search.
+  useEffect(() => {
+    if (!q || !mapReady) return;
+    const t = setTimeout(() => {
+      const map = mapInstanceRef.current;
+      const L = (window as any).L;
+      const pts = filteredSites.filter(s => Number.isFinite(s.lat) && Number.isFinite(s.lng) && !(s.lat === 0 && s.lng === 0));
+      if (!map || !L || pts.length === 0 || pts.length > 40) return;
+      try {
+        const size = map.getSize();
+        if (!(size.x > 0 && size.y > 0)) return;
+        if (pts.length === 1) map.flyTo([pts[0].lat, pts[0].lng], Math.max(map.getZoom(), 15), { duration: 0.6 });
+        else map.flyToBounds(L.latLngBounds(pts.map(s => [s.lat, s.lng])), { padding: [40, 40], maxZoom: 16, duration: 0.6 });
+      } catch { /* a camera move never takes the page down */ }
+    }, 700);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shownKey, q, mapReady]);
+
 
   // Sidebar list: by default only the pins inside the map view, nearest the
   // centre first, so the list moves with the map. A search looks everywhere
