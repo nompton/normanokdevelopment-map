@@ -739,12 +739,20 @@ export default function Page() {
 function ParcelFacts({ site, articleShared }: { site: DevelopmentSite; articleShared: boolean }) {
   const SITE = resolveMapSite();
   const [parcels, setParcels] = useState<Parcel[] | null>(null);
+  // Parcels tied to the pin itself (key "pin:<id>", for a site with no story
+  // yet) are this pin's for sure; otherwise use the linked story's parcels.
+  const [ownParcels, setOwnParcels] = useState(false);
   useEffect(() => {
     const slug = slugFromArticles(site.articles, SITE.homeUrl);
-    if (!slug) { setParcels([]); return; }
     let alive = true;
-    setParcels(null);
-    fetchParcels(slug, SITE.key).then((ps) => { if (alive) setParcels(ps); });
+    setParcels(null); setOwnParcels(false);
+    Promise.all([
+      fetchParcels(`pin:${site.id}`, SITE.key),
+      slug ? fetchParcels(slug, SITE.key) : Promise.resolve([] as Parcel[]),
+    ]).then(([mine, story]) => {
+      if (!alive) return;
+      if (mine.length) { setParcels(mine); setOwnParcels(true); } else setParcels(story);
+    });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [site.id]);
@@ -758,7 +766,9 @@ function ParcelFacts({ site, articleShared }: { site: DevelopmentSite; articleSh
   const geoPin = Number.isFinite(site.lat) && Number.isFinite(site.lng);
   const geoParcels = parcels.filter((p) => Number.isFinite(p.lat as number) && Number.isFinite(p.lng as number));
   let p: Parcel | null;
-  if (geoPin && geoParcels.length > 0) {
+  if (ownParcels) {
+    p = parcels[0]; // the curator's first parcel for this pin
+  } else if (geoPin && geoParcels.length > 0) {
     const nearest = geoParcels
       .map((pc) => ({ pc, d: distMeters(site.lat, site.lng, pc.lat as number, pc.lng as number) }))
       .sort((a, b) => a.d - b.d)[0];
@@ -816,6 +826,9 @@ function ParcelFacts({ site, articleShared }: { site: DevelopmentSite; articleSh
             </div>
           ))}
         </dl>
+      )}
+      {ownParcels && parcels.length > 1 && (
+        <div className="mt-1.5 text-[10px] text-black/45">Plus {parcels.length - 1} more parcel{parcels.length === 2 ? "" : "s"} in this site</div>
       )}
       <a href={GRID_URL} target="_blank" rel="noopener noreferrer"
         className="mt-2 flex items-center gap-1.5 text-[10px] text-black/40 hover:text-black/70 transition-colors">
