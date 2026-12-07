@@ -38,6 +38,7 @@ export interface DevelopmentSite {
   image?: string; // newest linked story's cover photo (from /api/sites)
   closedOn?: string; // status "closed": when it shut down, "YYYY-MM-DD" or "YYYY-MM"
   replaces?: string; // id of the closed/vacant pin this business took over
+  documents?: { title: string; url: string }[]; // city agendas, staff reports, plats (links)
 }
 
 export const SITES: DevelopmentSite[] = [

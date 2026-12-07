@@ -926,6 +926,19 @@ function SiteDetail({ site, articleShared, onClose, onPdf, allSites = [], onGo }
           </div>
         </div>
       )}
+      {site.documents && site.documents.length > 0 && (
+        <div className="px-4 pb-3">
+          <div className="text-[10px] font-semibold uppercase tracking-widest text-black/40 mb-2">City records</div>
+          <div className="space-y-2">
+            {site.documents.map((d) => (
+              <a key={d.url} href={d.url} target="_blank" rel="noopener noreferrer" className="flex items-start gap-2 group">
+                <span className="text-xs shrink-0 mt-0.5" aria-hidden="true">🏛️</span>
+                <span className="text-xs group-hover:underline leading-snug" style={{ color: BRAND }}>{d.title}</span>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="px-4 pb-5">
         {site.planPdf ? (
           <button onClick={onPdf}
@@ -933,7 +946,7 @@ function SiteDetail({ site, articleShared, onClose, onPdf, allSites = [], onGo }
             style={{ borderColor: BRAND, color: BRAND }}>
             📄 View site plan
           </button>
-        ) : (
+        ) : site.documents && site.documents.length > 0 ? null : (
           <div className="rounded-xl border border-black/10 bg-black/[0.02] px-3 py-2 text-xs text-black/40">
             No site plan on file yet
           </div>
