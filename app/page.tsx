@@ -450,6 +450,13 @@ export default function Page() {
   }, [baseMap]);
 
   // ── HELPERS ───────────────────────────────────────────────────────────────
+  // Jump to a linked pin; turn its stage's filter back on if it was hidden,
+  // or the selection would be dropped straight away.
+  function goToSite(site: DevelopmentSite) {
+    if (!activeFilters.has(site.status)) setActiveFilters(prev => new Set([...Array.from(prev), site.status]));
+    flyTo(site);
+  }
+
   function flyTo(site: DevelopmentSite) {
     setSelected(site);
     mapInstanceRef.current?.flyTo([site.lat, site.lng], 17, { duration: 0.8 });
@@ -597,7 +604,7 @@ export default function Page() {
                   style={{ color: BRAND }}>
                   ← All sites
                 </button>
-                <SiteDetail site={selected} articleShared={articleShared} onClose={() => setSelected(null)} onPdf={() => setPdfOpen(true)} />
+                <SiteDetail site={selected} articleShared={articleShared} onClose={() => setSelected(null)} onPdf={() => setPdfOpen(true)} allSites={SITES} onGo={goToSite} />
               </div>
             ) : (
               <SiteList
@@ -700,7 +707,7 @@ export default function Page() {
                     className="w-8 h-8 flex items-center justify-center rounded-full text-black/40 hover:bg-black/5 text-lg">✕</button>
                 </div>
                 <div className="overflow-y-auto">
-                  <SiteDetail site={selected} articleShared={articleShared} onClose={() => setSheet("hidden")} onPdf={() => setPdfOpen(true)} />
+                  <SiteDetail site={selected} articleShared={articleShared} onClose={() => setSheet("hidden")} onPdf={() => setPdfOpen(true)} allSites={SITES} onGo={goToSite} />
                 </div>
               </>
             )}
@@ -831,7 +838,10 @@ function SitePhoto({ src, alt, href }: { src: string; alt: string; href?: string
   return href ? <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`Read the latest story: ${alt}`}>{img}</a> : img;
 }
 
-function SiteDetail({ site, articleShared, onClose, onPdf }: { site: DevelopmentSite; articleShared: boolean; onClose: () => void; onPdf: () => void }) {
+function SiteDetail({ site, articleShared, onClose, onPdf, allSites = [], onGo }: { site: DevelopmentSite; articleShared: boolean; onClose: () => void; onPdf: () => void; allSites?: DevelopmentSite[]; onGo?: (s: DevelopmentSite) => void }) {
+  // A business that closed and the one that took its spot point at each other.
+  const nowHere = allSites.find((s) => s.replaces === site.id);
+  const replaced = site.replaces ? allSites.find((s) => s.id === site.replaces) : undefined;
   const sans = { fontFamily: "Arial, Helvetica, sans-serif" };
   const [copied, setCopied] = useState(false);
 
@@ -860,6 +870,16 @@ function SiteDetail({ site, articleShared, onClose, onPdf }: { site: Development
         <StatusBadge status={site.status} closedOn={site.closedOn} />
         <h2 className="mt-2 text-base font-bold text-neutral-900 leading-snug">{site.name}</h2>
         <p className="mt-0.5 text-xs text-black/50">{site.address}</p>
+        {[nowHere && { lead: "Now at this spot:", s: nowHere }, replaced && { lead: "Replaces", s: replaced }]
+          .filter((x): x is { lead: string; s: DevelopmentSite } => !!x)
+          .map(({ lead, s }) => (
+            <button key={s.id} onClick={() => onGo?.(s)}
+              className="mt-2 flex w-full items-center gap-2 rounded-lg border border-black/10 px-2.5 py-1.5 text-left text-xs hover:bg-black/[0.03]">
+              <span className="text-black/50 shrink-0">{lead}</span>
+              <span className="min-w-0 flex-1 truncate font-semibold" style={{ color: BRAND }}>{s.name}</span>
+              <StatusBadge status={s.status} closedOn={s.closedOn} />
+            </button>
+          ))}
         <button
           onClick={copyLink}
           className="mt-2 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors hover:bg-black/[0.03]"
