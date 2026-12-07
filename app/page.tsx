@@ -358,23 +358,6 @@ export default function Page() {
     window.history.replaceState(null, "", u.toString().replace(/%2C/gi, ","));
   }, [selected]);
 
-  // ── FILTER MARKERS ────────────────────────────────────────────────────────
-  // Add/remove from the cluster group (not the map) so filtered-out sites also
-  // drop out of the cluster counts.
-  useEffect(() => {
-    const cluster = clusterRef.current;
-    if (!cluster) return;
-    SITES.forEach((site) => {
-      const m = markersRef.current[site.id];
-      if (!m) return;
-      const shown = activeFilters.has(site.status);
-      const inCluster = cluster.hasLayer(m);
-      if (shown && !inCluster) cluster.addLayer(m);
-      else if (!shown && inCluster) cluster.removeLayer(m);
-    });
-    if (selected && !activeFilters.has(selected.status)) setSelected(null);
-  }, [activeFilters, selected, SITES, mapReady]);
-
   // ── BASE LAYER ────────────────────────────────────────────────────────────
   useEffect(() => {
     const map = mapInstanceRef.current;
@@ -515,6 +498,27 @@ export default function Page() {
     (search === "" || s.name.toLowerCase().includes(search.toLowerCase()) ||
      s.address.toLowerCase().includes(search.toLowerCase()) || !!tenantHits[s.id])
   );
+
+  // ── FILTER MARKERS ────────────────────────────────────────────────────────
+  // Add/remove from the cluster group (not the map) so filtered-out sites also
+  // drop out of the cluster counts. A search narrows the dots too, so the map
+  // shows what the list found.
+  const shownKey = filteredSites.map(s => s.id).join("|");
+  useEffect(() => {
+    const cluster = clusterRef.current;
+    if (!cluster) return;
+    const shownIds = new Set(shownKey ? shownKey.split("|") : []);
+    SITES.forEach((site) => {
+      const m = markersRef.current[site.id];
+      if (!m) return;
+      const shown = shownIds.has(site.id);
+      const inCluster = cluster.hasLayer(m);
+      if (shown && !inCluster) cluster.addLayer(m);
+      else if (!shown && inCluster) cluster.removeLayer(m);
+    });
+    if (selected && !activeFilters.has(selected.status)) setSelected(null);
+  }, [shownKey, activeFilters, selected, SITES, mapReady]);
+
 
   // Sidebar list: by default only the pins inside the map view, nearest the
   // centre first, so the list moves with the map. A search looks everywhere
