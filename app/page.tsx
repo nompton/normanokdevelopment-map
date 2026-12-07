@@ -486,17 +486,27 @@ export default function Page() {
     return () => { alive = false; };
   }, [search, tenantIndex, SITE.key]);
   const q = search.trim().toLowerCase();
+  // Every word somewhere (not the whole query as one phrase, which made
+  // "chick fil a" miss Chick-fil-A); one-letter words skipped unless that's all.
+  let words = q.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  if (words.some(w => w.length > 1)) words = words.filter(w => w.length > 1);
+  if (q && !words.length) words = [q];
+  const hasAll = (text: string) => { const t = text.toLowerCase(); return words.every(w => t.includes(w)); };
+  const pinText = (s: { name: string; address: string }) => `${s.name} ${s.address}`;
+  const byId = new Map(SITES.map(s => [s.id, s]));
   const tenantHits: Record<string, string> = {};
   if (q.length >= 3 && tenantIndex) {
     for (const [id, names] of Object.entries(tenantIndex)) {
-      const hit = names.find(n => n.toLowerCase().includes(q));
+      const pin = byId.get(id);
+      // A business in the building: one of the words in its name, the rest in
+      // its name or the project's ("velvet nail lindsey").
+      const hit = names.find(n => words.some(w => n.toLowerCase().includes(w)) && hasAll(`${n} ${pin ? pinText(pin) : ""}`));
       if (hit) tenantHits[id] = hit;
     }
   }
   const filteredSites = SITES.filter(s =>
     activeFilters.has(s.status) &&
-    (search === "" || s.name.toLowerCase().includes(search.toLowerCase()) ||
-     s.address.toLowerCase().includes(search.toLowerCase()) || !!tenantHits[s.id])
+    (q === "" || hasAll(pinText(s)) || !!tenantHits[s.id])
   );
 
   // ── FILTER MARKERS ────────────────────────────────────────────────────────
