@@ -145,11 +145,3 @@ export async function fetchParcels(slug: string, siteKey: string): Promise<Parce
   } catch { return []; }
 }
 
-// "Raising Cane's (Pad A), Vacant (Suite 200)": the building's current tenants,
-// first few, for a one-line fact. Null when ATLAS has none recorded.
-export function tenantLine(p: { tenants?: Parcel["tenants"] }, max = 4): string | null {
-  const t = (p.tenants || []).filter(Boolean);
-  if (!t.length) return null;
-  const names = t.slice(0, max).map((u) => `${u.tenant || "Vacant"}${u.suite ? ` (${u.suite})` : ""}`);
-  return names.join(", ") + (t.length > max ? ` +${t.length - max} more` : "");
-}

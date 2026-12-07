@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SITES as BUNDLED_SITES, DevelopmentSite, SiteStatus } from "../data/sites";
 import { resolveMapSite } from "../data/mapSite";
-import { fetchParcels, slugFromArticles, leadSignal, usd, num, fmtMonth, distMeters, cleanAddr, tenantLine, Parcel } from "../data/atlas";
+import { fetchParcels, slugFromArticles, leadSignal, usd, num, fmtMonth, distMeters, cleanAddr, Parcel } from "../data/atlas";
 
 // Module-level brand colour (used by SiteDetail/SiteList too). Resolved from the
 // build-time NEXT_PUBLIC_MAP_SITE; the header/center also re-resolve per render.
@@ -787,7 +787,6 @@ function ParcelFacts({ site, articleShared }: { site: DevelopmentSite; articleSh
     : lead?.tone === "green" ? { borderColor: `${BRAND}55`, background: `${BRAND}14`, color: BRAND }
     : { borderColor: "rgba(0,0,0,0.1)", background: "rgba(0,0,0,0.02)", color: "#374151" };
   const facts: [string, string | null][] = [
-    ["Tenants", tenantLine(p)],
     ["Owner", p.owner ? `${p.owner}${p.investorOwned ? " · investor" : ""}` : null],
     ["Last sale", p.salePrice ? `${usd(p.salePrice)}${p.saleDate ? " · " + fmtMonth(p.saleDate) : ""}` : null],
     ["Building", p.sqft ? `${num(p.sqft)} sq ft` : null],
@@ -827,6 +826,20 @@ function ParcelFacts({ site, articleShared }: { site: DevelopmentSite; articleSh
             </div>
           ))}
         </dl>
+      )}
+      {Array.isArray(p.tenants) && p.tenants.length > 0 && (
+        <div className="mt-2">
+          <div className="text-[10px] font-semibold uppercase tracking-widest text-black/40 mb-1">In this building</div>
+          <ul className="space-y-0.5">
+            {p.tenants.slice(0, 6).map((t, i) => (
+              <li key={`${t.suite || ""}-${t.tenant || i}`} className="flex justify-between gap-3 text-xs">
+                <span className={t.tenant ? "font-medium text-neutral-800 truncate" : "italic text-black/45"}>{t.tenant || "Vacant"}</span>
+                {t.suite && <span className="shrink-0 text-black/40">{/^\d/.test(t.suite) ? `Suite ${t.suite}` : t.suite}</span>}
+              </li>
+            ))}
+            {p.tenants.length > 6 && <li className="text-[10px] text-black/40">+{p.tenants.length - 6} more</li>}
+          </ul>
+        </div>
       )}
       {ownParcels && parcels.length > 1 && (
         <div className="mt-1.5 text-[10px] text-black/45">Plus {parcels.length - 1} more parcel{parcels.length === 2 ? "" : "s"} in this site</div>
