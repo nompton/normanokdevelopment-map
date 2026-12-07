@@ -28,6 +28,8 @@ export interface Parcel {
   investorOwned?: boolean;
   note?: string | null; // curator's label for this parcel on the story (e.g. "Freddy's pad site")
   permits?: Permit[];
+  // Current tenants recorded in ATLAS for this building (suite-level).
+  tenants?: { suite: string | null; tenant: string | null; use: string | null; sqft: number | null; since: string | null }[];
 }
 export interface Lead {
   kind: string;
@@ -141,4 +143,13 @@ export async function fetchParcels(slug: string, siteKey: string): Promise<Parce
     if (d && (!d.site || d.site === county) && Array.isArray(d.parcels)) return d.parcels as Parcel[];
     return [];
   } catch { return []; }
+}
+
+// "Raising Cane's (Pad A), Vacant (Suite 200)": the building's current tenants,
+// first few, for a one-line fact. Null when ATLAS has none recorded.
+export function tenantLine(p: { tenants?: Parcel["tenants"] }, max = 4): string | null {
+  const t = (p.tenants || []).filter(Boolean);
+  if (!t.length) return null;
+  const names = t.slice(0, max).map((u) => `${u.tenant || "Vacant"}${u.suite ? ` (${u.suite})` : ""}`);
+  return names.join(", ") + (t.length > max ? ` +${t.length - max} more` : "");
 }
