@@ -852,6 +852,7 @@ function SitePhoto({ src, alt, href }: { src: string; alt: string; href?: string
 }
 
 function SiteDetail({ site, articleShared, onClose, onPdf, allSites = [], onGo }: { site: DevelopmentSite; articleShared: boolean; onClose: () => void; onPdf: () => void; allSites?: DevelopmentSite[]; onGo?: (s: DevelopmentSite) => void }) {
+  const SITE = resolveMapSite();
   // A business that closed and the one that took its spot point at each other.
   const nowHere = allSites.find((s) => s.replaces === site.id);
   const replaced = site.replaces ? allSites.find((s) => s.id === site.replaces) : undefined;
@@ -877,7 +878,8 @@ function SiteDetail({ site, articleShared, onClose, onPdf, allSites = [], onGo }
       <div className="h-1 w-full shrink-0" style={{ background: BRAND }} />
       {site.image && (
         <SitePhoto key={site.id} src={site.image} alt={site.name}
-          href={[...site.articles].sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0))[0]?.url} />
+          href={[...site.articles].filter((a) => { try { return new URL(a.url).hostname.replace(/^www\./, "") === new URL(SITE.homeUrl).hostname.replace(/^www\./, ""); } catch { return false; } })
+            .sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0))[0]?.url} />
       )}
       <div className="px-4 pt-4 pb-2">
         <StatusBadge status={site.status} closedOn={site.closedOn} />
@@ -909,23 +911,50 @@ function SiteDetail({ site, articleShared, onClose, onPdf, allSites = [], onGo }
         <p className="text-sm text-neutral-700 leading-5">{site.description}</p>
       </div>
       <ParcelFacts site={site} articleShared={articleShared} />
-      {site.articles.length > 0 && (
-        <div className="px-4 pb-3">
-          <div className="text-[10px] font-semibold uppercase tracking-widest text-black/40 mb-2">Coverage</div>
-          <div className="space-y-2">
-            {site.articles.map((a) => (
-              <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer"
-                className="flex items-start gap-2 group">
-                <span className="text-xs shrink-0 font-bold mt-0.5" style={{ color: BRAND }}>↗</span>
-                <div>
-                  <div className="text-xs group-hover:underline leading-snug" style={{ color: BRAND }}>{a.title}</div>
-                  {a.date && <div className="text-[10px] text-black/40 mt-0.5">{a.date}</div>}
+      {(() => {
+        // Our own stories are "Coverage"; anything else (a business's website,
+        // another outlet) is listed separately as a plain link with its domain.
+        const home = (() => { try { return new URL(SITE.homeUrl).hostname.replace(/^www\./, ""); } catch { return ""; } })();
+        const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
+        const own = site.articles.filter((a) => hostOf(a.url) === home);
+        const other = site.articles.filter((a) => hostOf(a.url) !== home);
+        return (
+          <>
+            {own.length > 0 && (
+              <div className="px-4 pb-3">
+                <div className="text-[10px] font-semibold uppercase tracking-widest text-black/40 mb-2">Coverage</div>
+                <div className="space-y-2">
+                  {own.map((a) => (
+                    <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer" className="flex items-start gap-2 group">
+                      <span className="text-xs shrink-0 font-bold mt-0.5" style={{ color: BRAND }}>↗</span>
+                      <div>
+                        <div className="text-xs group-hover:underline leading-snug" style={{ color: BRAND }}>{a.title}</div>
+                        {a.date && <div className="text-[10px] text-black/40 mt-0.5">{a.date}</div>}
+                      </div>
+                    </a>
+                  ))}
                 </div>
-              </a>
-            ))}
-          </div>
-        </div>
-      )}
+              </div>
+            )}
+            {other.length > 0 && (
+              <div className="px-4 pb-3">
+                <div className="text-[10px] font-semibold uppercase tracking-widest text-black/40 mb-2">Links</div>
+                <div className="space-y-2">
+                  {other.map((a) => (
+                    <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer" className="flex items-start gap-2 group">
+                      <span className="text-xs shrink-0 mt-0.5" aria-hidden="true">🔗</span>
+                      <div>
+                        <div className="text-xs group-hover:underline leading-snug" style={{ color: BRAND }}>{a.title || hostOf(a.url)}</div>
+                        <div className="text-[10px] text-black/40 mt-0.5">{hostOf(a.url)}</div>
+                      </div>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        );
+      })()}
       {site.documents && site.documents.length > 0 && (
         <div className="px-4 pb-3">
           <div className="text-[10px] font-semibold uppercase tracking-widest text-black/40 mb-2">City records</div>

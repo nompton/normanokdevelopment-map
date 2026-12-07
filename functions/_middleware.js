@@ -111,7 +111,7 @@ export async function onRequest(context) {
     : mapDesc
   // Pins with no written description still get a useful card: where it stands,
   // where it is, and the latest story about it.
-  const latest = proj ? [...(proj.articles || [])].sort((a, b) => (Date.parse(b && b.date) || 0) - (Date.parse(a && a.date) || 0))[0] : null
+  const latest = proj ? [...(proj.articles || [])].filter((a) => { try { return new URL(a.url).hostname.replace(/^www\./, '') === new URL(m.url).hostname.replace(/^www\./, '') } catch { return false } }).sort((a, b) => (Date.parse(b && b.date) || 0) - (Date.parse(a && a.date) || 0))[0] : null
   const projFallback = proj
     ? [`${statusText(proj)}${proj.address ? ` · ${proj.address}` : ''}.`, latest && latest.title ? `Latest: ${latest.title}.` : `Track development projects across ${m.place}.`].join(' ')
     : ''
