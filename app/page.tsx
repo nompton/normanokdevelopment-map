@@ -67,6 +67,13 @@ function StatusBadge({ status, closedOn }: { status: SiteStatus; closedOn?: stri
   );
 }
 
+// "101" / "A" → "Suite 101" / "Suite A"; "C & D" → "Suites C & D"; "Unit 4" stays as typed.
+function suiteLabel(s: string) {
+  const v = String(s).trim();
+  if (/^(suite|ste|unit|bldg|building|#)/i.test(v) || v.length > 12) return v;
+  return /[&,]|\band\b/i.test(v) ? `Suites ${v}` : `Suite ${v}`;
+}
+
 export default function Page() {
   // Which city's map is this? (build env or hostname)
   const SITE = resolveMapSite();
@@ -833,8 +840,11 @@ function ParcelFacts({ site, articleShared }: { site: DevelopmentSite; articleSh
           <ul className="space-y-0.5">
             {p.tenants.slice(0, 6).map((t, i) => (
               <li key={`${t.suite || ""}-${t.tenant || i}`} className="flex justify-between gap-3 text-xs">
-                <span className={t.tenant ? "font-medium text-neutral-800 truncate" : "italic text-black/45"}>{t.tenant || "Vacant"}</span>
-                {t.suite && <span className="shrink-0 text-black/40">{/^\d/.test(t.suite) ? `Suite ${t.suite}` : t.suite}</span>}
+                <span className={t.tenant ? "font-medium text-neutral-800 truncate" : "italic text-black/45"}>
+                  {t.tenant || "Vacant"}
+                  {!t.tenant && t.sqft ? <span className="not-italic text-black/40"> · {Number(t.sqft).toLocaleString()} sq ft</span> : null}
+                </span>
+                {t.suite && <span className="shrink-0 text-black/40">{suiteLabel(t.suite)}</span>}
               </li>
             ))}
             {p.tenants.length > 6 && <li className="text-[10px] text-black/40">+{p.tenants.length - 6} more</li>}
