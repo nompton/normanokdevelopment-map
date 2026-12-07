@@ -30,7 +30,7 @@ function siteFor(host) {
 
 const STATUS_LABEL = {
   'proposed': 'Proposed', 'planned': 'Planned', 'under-construction': 'Under construction',
-  'completed': 'Completed', 'cancelled': 'Cancelled', 'no-plans': 'No active plans',
+  'completed': 'Completed', 'cancelled': 'Cancelled', 'no-plans': 'No active plans', 'closed': 'Closed',
 }
 
 // Fetch this host's development sites from the news backend, with a short timeout

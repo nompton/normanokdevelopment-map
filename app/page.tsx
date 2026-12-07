@@ -17,15 +17,16 @@ const STATUS_CONFIG: Record<SiteStatus, { label: string; color: string; dot: str
   completed:            { label: "Completed",           color: "bg-emerald-50 text-emerald-800 border-emerald-200",  dot: "#3a8a6e", tip: "Open / finished" },
   cancelled:            { label: "Cancelled",           color: "bg-neutral-100 text-neutral-500 border-neutral-200", dot: "#9ca3af", tip: "Officially withdrawn or abandoned" },
   "no-plans":           { label: "No Active Plans",     color: "bg-violet-50 text-violet-800 border-violet-200",     dot: "#8b5cf6", tip: "Vacant/known site with nothing filed yet" },
+  closed:               { label: "Closed",              color: "bg-rose-50 text-rose-800 border-rose-200",           dot: "#e11d48", tip: "Business has shut down" },
 };
 
 const ALL_STATUSES = Object.keys(STATUS_CONFIG) as SiteStatus[];
 
-// Pin stacking by status: completed sits at the bottom, cancelled above it, and
+// Pin stacking by status: completed and closed sit at the bottom, cancelled above it, and
 // every active status ("the others") on top — so a finished or dead project
 // never covers a live one. Offsets are large enough to dominate Leaflet's
 // latitude-based z within each tier; the selected pin overrides all of them.
-const STATUS_Z: Partial<Record<SiteStatus, number>> = { completed: -100000, cancelled: -50000 };
+const STATUS_Z: Partial<Record<SiteStatus, number>> = { completed: -100000, closed: -100000, cancelled: -50000 };
 const zForStatus = (status: SiteStatus) => STATUS_Z[status] ?? 0;
 const SELECTED_Z = 200000;
 
@@ -98,7 +99,9 @@ export default function Page() {
       .then(data => {
         const list = Array.isArray(data) ? data : data?.sites;
         // Use the API result even when empty (a city with no sites yet).
-        if (Array.isArray(list)) setSITES(list);
+        // A status this build doesn't know (added in the admin before the map
+        // redeployed) shows as Proposed rather than breaking the whole map.
+        if (Array.isArray(list)) setSITES(list.map((s: DevelopmentSite) => (STATUS_CONFIG[s.status] ? s : { ...s, status: "proposed" as SiteStatus })));
         setDataState("ok");
       })
       .catch(() => setDataState("error"));
