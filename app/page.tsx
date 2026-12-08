@@ -81,7 +81,28 @@ function suiteLabel(s: string) {
   return /[&,]|\band\b/i.test(v) ? `Suites ${v}` : `Suite ${v}`;
 }
 
+// One static build serves every city's map, and the city comes from the
+// hostname, which only the browser knows. The prerendered HTML is built with no
+// window (so it would say Norman everywhere), and hydrating Norman markup on
+// map.bixby… / map.noble… threw React #418/#423/#425 and flashed Norman's name.
+// So the prerender (and the first client render) is a city-neutral loading
+// screen; the real map renders right after mount, when the hostname is known.
+// Head tags (title, canonical, structured data) are set per city by the Pages
+// middleware and are unaffected.
 export default function Page() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
+  if (!mounted) {
+    return (
+      <div className="flex h-[100dvh] w-full items-center justify-center bg-neutral-50" aria-busy="true">
+        <p className="text-sm text-neutral-500">Loading the development map…</p>
+      </div>
+    );
+  }
+  return <MapPage />;
+}
+
+function MapPage() {
   // Which city's map is this? (build env or hostname)
   const SITE = resolveMapSite();
   const PARCEL_SERVICE = SITE.parcelService;
