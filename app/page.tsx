@@ -57,6 +57,13 @@ function statusLabel(site: Pick<DevelopmentSite, "status" | "closedOn">): string
   return when ? `${base} ${when}` : base;
 }
 
+// "Expected to open Spring 2027": only while it isn't open yet (the API also
+// drops it once a pin is open, closed or cancelled).
+function opensText(site: Pick<DevelopmentSite, "status" | "opens">): string {
+  const o = (site.opens || "").trim();
+  return o && ["proposed", "planned", "under-construction"].includes(site.status) ? `Expected to open ${o}` : "";
+}
+
 function StatusBadge({ status, closedOn }: { status: SiteStatus; closedOn?: string }) {
   const cfg = STATUS_CONFIG[status];
   return (
@@ -958,6 +965,7 @@ function SiteDetail({ site, articleShared, onClose, onPdf, allSites = [], onGo }
       <div className="px-4 pt-4 pb-2">
         <StatusBadge status={site.status} closedOn={site.closedOn} />
         <h2 className="mt-2 text-base font-bold text-neutral-900 leading-snug">{site.name}</h2>
+        {opensText(site) && <p className="mt-0.5 text-xs font-semibold text-neutral-800">{opensText(site)}</p>}
         <p className="mt-0.5 text-xs text-black/50">{site.address}</p>
         {[nowHere && { lead: "Now at this spot:", s: nowHere }, replaced && { lead: "Replaces", s: replaced }]
           .filter((x): x is { lead: string; s: DevelopmentSite } => !!x)
@@ -1187,7 +1195,7 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
               </div>
               <div className="mt-0.5 text-xs text-black/50 truncate">{site.address}</div>
               {tenantHits[site.id] && <div className="mt-0.5 text-xs font-medium text-neutral-700 truncate">{tenantHits[site.id]} is here</div>}
-              <div className="mt-1.5"><StatusBadge status={site.status} closedOn={site.closedOn} /></div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1"><StatusBadge status={site.status} closedOn={site.closedOn} />{opensText(site) && <span className="text-[11px] font-medium text-neutral-600">{opensText(site).replace("Expected to open", "Opens")}</span>}</div>
             </button>
           );
         })}
