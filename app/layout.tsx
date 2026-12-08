@@ -64,9 +64,17 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: m.brand };
 
+// Google Analytics: the same GA4 property as each city's news site (reports
+// tell them apart by hostname). One build serves every city, so pick by
+// hostname at runtime; nothing loads on *.pages.dev previews or localhost.
+const GA_SCRIPT = `(function(){var GA={'map.normanokdevelopment.com':'G-Q9ECSPRMP0','map.bixbyokdevelopment.com':'G-X5HJ5JY9L3','map.nobleokdevelopment.com':'G-7DQWYG1VG9'};var id=GA[location.hostname];if(!id)return;window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments)};gtag('js',new Date());gtag('config',id);var t=document.createElement('script');t.async=true;t.src='https://www.googletagmanager.com/gtag/js?id='+id;document.head.appendChild(t);})();`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: GA_SCRIPT }} />
+      </head>
       <body>{children}</body>
     </html>
   );
