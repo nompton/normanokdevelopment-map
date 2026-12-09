@@ -7,16 +7,19 @@
 const META = {
   norman: {
     name: 'Norman Development', place: 'Norman, Oklahoma', url: 'https://map.normanokdevelopment.com',
+    og: 'https://normanokdevelopment.com/brand/nd-og.png',
     home: 'https://normanokdevelopment.com', icon: '/icon.png', theme: '#3a8a6e',
     social: ['https://www.facebook.com/normandevelopment', 'https://www.instagram.com/normanokdevelopment'],
   },
   bixby: {
     name: 'Bixby Development', place: 'Bixby, Oklahoma', url: 'https://map.bixbyokdevelopment.com',
+    og: 'https://bixbyokdevelopment.com/brand/bd-og.png',
     home: 'https://bixbyokdevelopment.com', icon: '/icon-bixby.png', theme: '#c8203a',
     social: ['https://www.facebook.com/bixbyokdevelopment', 'https://www.instagram.com/bixbyokdevelopment'],
   },
   noble: {
     name: 'Noble Development', place: 'Noble, Oklahoma', url: 'https://map.nobleokdevelopment.com',
+    og: 'https://nobleokdevelopment.com/brand/noble-og.png',
     home: 'https://nobleokdevelopment.com', icon: '/icon-noble.png', theme: '#1e5fbf',
     social: ['https://www.facebook.com/nobleokdevelopment', 'https://www.instagram.com/nobleokdevelopment'],
   },
@@ -121,12 +124,14 @@ export async function onRequest(context) {
   // project's story photo (from /api/sites `image`) for a pin deep link.
   const iconUrl = m.url + m.icon
   const projImage = proj && /^https:\/\//.test(proj.image || '') ? proj.image : ''
-  const ogImage = projImage || iconUrl
+  // The plain map shares the city's 1200×630 brand card (a 512² icon only
+  // gets Facebook's small square preview).
+  const ogImage = projImage || m.og || iconUrl
   const ogImageAlt = projImage ? proj.name : `${m.name} Map`
   // Story photo URLs carry their size (/img/posts/…?w=1500&h=1000). Declaring it
   // lets Facebook render the large card on the very first share; without a
   // size we drop the tags rather than claim the icon's 512².
-  let imgW = '512', imgH = '512'
+  let imgW = m.og ? '1200' : '512', imgH = m.og ? '630' : '512'
   if (projImage) {
     try { const q = new URL(projImage).searchParams; imgW = /^\d+$/.test(q.get('w') || '') ? q.get('w') : ''; imgH = /^\d+$/.test(q.get('h') || '') ? q.get('h') : '' } catch { imgW = imgH = '' }
     if (!imgW || !imgH) imgW = imgH = ''
@@ -181,7 +186,7 @@ export async function onRequest(context) {
     .on('meta[property="og:image:alt"]', setAttr('content', ogImageAlt))
     .on('meta[property="og:image:width"]', sizeTag(imgW))
     .on('meta[property="og:image:height"]', sizeTag(imgH))
-    .on('meta[name="twitter:card"]', setAttr('content', projImage ? 'summary_large_image' : 'summary'))
+    .on('meta[name="twitter:card"]', setAttr('content', projImage || m.og ? 'summary_large_image' : 'summary'))
     .on('meta[name="twitter:title"]', setAttr('content', ogTitle))
     .on('meta[name="twitter:description"]', setAttr('content', ogDesc))
     .on('meta[name="twitter:image"]', setAttr('content', ogImage))
