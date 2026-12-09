@@ -943,11 +943,22 @@ function ParcelFacts({ site, articleShared }: { site: DevelopmentSite; articleSh
 
 // The project's photo (its newest story's cover), linking to that story. Hidden
 // if the image fails, so a broken photo never leaves an empty box.
+// Story covers are ~1500px originals; the panel is ~400px wide, so ask the
+// news site's Cloudflare image resizing for a 640px copy (2x for sharp
+// screens; a width the news sites already use, so it adds no new variants).
+const NEWS_IMG = /^(https:\/\/(?:www\.)?(?:norman|bixby|noble)okdevelopment\.com)(\/img\/[^?#]+)/;
+function panelPhoto(src: string): string {
+  const m = NEWS_IMG.exec(src);
+  return m ? `${m[1]}/cdn-cgi/image/width=640,fit=scale-down,format=auto,quality=80${m[2]}` : src;
+}
+
 function SitePhoto({ src, alt, href }: { src: string; alt: string; href?: string }) {
   const [ok, setOk] = useState(true);
+  const [fallback, setFallback] = useState(false);
   if (!ok) return null;
   const img = (
-    <img src={src} alt={alt} loading="lazy" onError={() => setOk(false)}
+    <img src={fallback ? src : panelPhoto(src)} alt={alt} loading="lazy"
+      onError={() => (fallback ? setOk(false) : setFallback(true))}
       className="block h-40 w-full object-cover bg-black/[0.04]" />
   );
   return href ? <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`Read the latest story: ${alt}`}>{img}</a> : img;
