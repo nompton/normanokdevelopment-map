@@ -1231,8 +1231,11 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
             </button>
           );
         })}
+        {/* On a phone the signup scrolls with the list, so the sheet shows more
+            projects; on desktop it stays pinned under the sidebar list. */}
+        {filteredSites.length > 0 && <div className="md:hidden"><NewsletterSignup /></div>}
       </div>
-      <NewsletterSignup />
+      <div className="hidden md:block shrink-0"><NewsletterSignup /></div>
     </div>
   );
 }
