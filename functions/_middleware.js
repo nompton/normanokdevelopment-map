@@ -78,13 +78,10 @@ export async function onRequest(context) {
     return new Response(body, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' } })
   }
 
-  // ── sitemap.xml (per host) — the map home plus each development's deep link ──
+  // ── sitemap.xml (per host) — just the map home. Each pin's deep link
+  // canonicalises to its project page, which the news site's sitemap lists. ──
   if (url.pathname === '/sitemap.xml') {
-    const sites = isPreview ? [] : await fetchSites(m)
-    const siteUrls = sites
-      .filter(s => s && s.id)
-      .map(s => `<url><loc>${esc(`${m.url}/?site=${encodeURIComponent(s.id)}`)}</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>`)
-      .join('')
+    const siteUrls = ''
     const body = `<?xml version="1.0" encoding="UTF-8"?>\n` +
       `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">` +
       `<url><loc>${m.url}/</loc><changefreq>daily</changefreq><priority>0.8</priority></url>` +
@@ -119,7 +116,11 @@ export async function onRequest(context) {
     ? [`${statusText(proj)}${proj.address ? ` · ${proj.address}` : ''}.`, latest && latest.title ? `Latest: ${latest.title}.` : `Track development projects across ${m.place}.`].join(' ')
     : ''
   const ogDesc = proj ? (projDesc.slice(0, 200) || projFallback) : `Track development projects across ${m.place}.`
-  const canonical = proj ? `${m.url}/?site=${encodeURIComponent(proj.id)}` : m.url
+  // A pin's deep link shares (og:url) as itself, but its canonical is the pin's
+  // project page on the news site: same project, with the stories and property
+  // records, so search sends readers there instead of splitting the two.
+  const shareUrl = proj ? `${m.url}/?site=${encodeURIComponent(proj.id)}` : m.url
+  const canonical = proj ? `${m.home}/project/${encodeURIComponent(proj.id)}` : m.url
   // The static build bakes in Norman's icon everywhere; use this city's, or the
   // project's story photo (from /api/sites `image`) for a pin deep link.
   const iconUrl = m.url + m.icon
@@ -177,7 +178,7 @@ export async function onRequest(context) {
     .on('meta[name="theme-color"]', setAttr('content', m.theme))
     .on('meta[property="og:title"]', setAttr('content', ogTitle))
     .on('meta[property="og:description"]', setAttr('content', ogDesc))
-    .on('meta[property="og:url"]', setAttr('content', canonical))
+    .on('meta[property="og:url"]', setAttr('content', shareUrl))
     .on('meta[property="og:site_name"]', setAttr('content', m.name))
     .on('link[rel="icon"]', setAttr('href', m.icon))
     .on('link[rel="shortcut icon"]', setAttr('href', m.icon))
