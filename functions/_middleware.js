@@ -166,6 +166,7 @@ export async function onRequest(context) {
     `<link rel="preconnect" href="https://a.tile.openstreetmap.org" crossorigin>` +
     `<link rel="preconnect" href="https://server.arcgisonline.com" crossorigin>` +
     `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, '\\u003c')}</script>` +
+    `<link rel="canonical" href="${esc(canonical)}">` +
     (isPreview
       ? `<meta name="robots" content="noindex, nofollow">`
       : `<meta name="robots" content="index, follow, max-image-preview:large">`)
@@ -178,7 +179,6 @@ export async function onRequest(context) {
     .on('meta[property="og:description"]', setAttr('content', ogDesc))
     .on('meta[property="og:url"]', setAttr('content', canonical))
     .on('meta[property="og:site_name"]', setAttr('content', m.name))
-    .on('link[rel="canonical"]', setAttr('href', canonical))
     .on('link[rel="icon"]', setAttr('href', m.icon))
     .on('link[rel="shortcut icon"]', setAttr('href', m.icon))
     .on('link[rel="apple-touch-icon"]', setAttr('href', m.icon))

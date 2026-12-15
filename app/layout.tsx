@@ -34,11 +34,10 @@ export const metadata: Metadata = {
   title: `${m.name} Map — ${m.place}`,
   description: `Interactive map of commercial and residential development projects across ${m.place}. Track proposed, planned, and under-construction projects with site plans and coverage from ${m.name}.`,
   metadataBase: new URL(m.mapUrl),
-  // Canonical bakes to the default (Norman) build; the Pages middleware rewrites
-  // the href per hostname so each city map self-canonicalises (and the
-  // *.pages.dev preview points at the real custom domain).
-  alternates: { canonical: m.mapUrl },
-  robots: { index: true, follow: true, "max-image-preview": "large" } as Metadata["robots"],
+  // No canonical or robots here: the Pages middleware (functions/_middleware.js)
+  // adds both per host and per pin (?site=). Declaring them here too made Next
+  // re-insert the map-root canonical after hydration, so a pin link carried two
+  // conflicting canonicals and Google ignored both.
   applicationName: `${m.name} Map`,
   keywords: [
     `${m.place} development`, `${m.place} construction`, `${m.place} new businesses`,
