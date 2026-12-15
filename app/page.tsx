@@ -738,7 +738,9 @@ function MapPage() {
           {/* Mobile bottom sheet — slides up over the map */}
           <div
             className={`md:hidden absolute inset-x-0 bottom-0 bg-white rounded-t-2xl shadow-2xl flex flex-col z-[1000] transition-transform duration-300 ease-out ${sheetOpen ? "translate-y-0" : "translate-y-full"}`}
-            style={{ height: sheet === "list" ? "82vh" : "auto", maxHeight: "90vh" }}
+            // Fixed heights: an "auto" sheet grew upward as a pin's details filled in,
+            // which Cloudflare's real-visitor data showed as layout shift.
+            style={{ height: sheet === "list" ? "82vh" : "60vh", maxHeight: "90vh" }}
           >
             {/* Drag handle */}
             <div className="flex justify-center pt-3 pb-1 shrink-0 cursor-pointer" onClick={() => setSheet("hidden")}>
@@ -791,7 +793,7 @@ function MapPage() {
                   <button onClick={() => setSheet("hidden")}
                     className="w-8 h-8 flex items-center justify-center rounded-full text-black/40 hover:bg-black/5 text-lg">✕</button>
                 </div>
-                <div className="overflow-y-auto">
+                <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
                   <SiteDetail site={selected} articleShared={articleShared} onClose={() => setSheet("hidden")} onPdf={() => setPdfOpen(true)} allSites={SITES} onGo={goToSite} />
                 </div>
               </>
