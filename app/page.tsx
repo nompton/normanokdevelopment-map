@@ -624,11 +624,27 @@ function MapPage() {
       setGeoState("none");
     }
   }
+  // ?new=1 (the news sites' "New on the map" link) opens the recently-added
+  // view once the live pins, which carry the dates, have arrived.
+  const newLinkApplied = useRef(false);
+  useEffect(() => {
+    if (newLinkApplied.current || !mapReady || dataState === "loading") return;
+    newLinkApplied.current = true;
+    if (new URLSearchParams(window.location.search).get("new") === "1" && !initialSiteId.current && SITES.some(isNew)) toggleNewOnly();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapReady, dataState, SITES]);
+
   // Typing a search leaves the "What's new" view (the chip hides while searching).
-  useEffect(() => { setGeoState("idle"); if (search.trim()) setNewOnly(false); }, [search]);
+  useEffect(() => { setGeoState("idle"); if (search.trim() && newOnly) toggleNewOnly(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [search]);
   function toggleNewOnly() {
     const on = !newOnly;
     setNewOnly(on);
+    // Keep ?new=1 in step, so the view can be linked to and survives a reload.
+    try {
+      const u = new URL(window.location.href);
+      on ? u.searchParams.set("new", "1") : u.searchParams.delete("new");
+      window.history.replaceState(window.history.state, "", u.toString().replace(/%2C/gi, ","));
+    } catch { /* ignore */ }
     if (!on) return;
     setSearch("");
     const map = mapInstanceRef.current;
