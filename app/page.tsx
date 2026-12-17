@@ -55,6 +55,14 @@ function cameraTarget(map: any, lat: number, lng: number, zoom: number): [number
   } catch { return [lat, lng]; }
 }
 
+// 640 m → "0.4 mi"; under a tenth → "under 0.1 mi"; far → whole miles.
+function milesLabel(m: number): string {
+  const mi = m / 1609.344;
+  if (!Number.isFinite(mi)) return "";
+  if (mi < 0.1) return "under 0.1 mi";
+  return mi < 10 ? `${mi.toFixed(1)} mi` : `${Math.round(mi)} mi`;
+}
+
 // "2026-11-14" → "Nov 14, 2026"; "2026-11" → "Nov 2026" (parsed by hand so
 // no time zone can shift the day).
 function closedOnLabel(v?: string): string {
@@ -152,6 +160,9 @@ function MapPage() {
   const [inViewOnly, setInViewOnly] = useState(true);
   const [geoState, setGeoState]     = useState<"idle" | "busy" | "none">("idle");
   const addrMarkerRef = useRef<any>(null);
+  // Where distances are measured from: an address the reader looked up, or
+  // their own location. Null until they ask.
+  const [anchor, setAnchor] = useState<{ lat: number; lng: number; label: string } | null>(null);
 
   // ── LIVE DATA ─────────────────────────────────────────────────────────────
   // Pull sites from the news-site backend so they can be managed from one admin.
@@ -519,6 +530,31 @@ function MapPage() {
     try { map.flyTo(cameraTarget(map, site.lat, site.lng, 17), 17, { duration: 0.8 }); } catch { /* never crash on a camera move */ }
   }
 
+  // Frame a point with its nearest project, so the list is never empty:
+  // street level when something is close, wider when the nearest is farther.
+  function frameNear(lat: number, lng: number) {
+    const map = mapInstanceRef.current;
+    const L = (window as any).L;
+    if (!map || !L) return;
+    const k = Math.cos((lat * Math.PI) / 180);
+    const nearest = SITES
+      .filter(x => activeFilters.has(x.status) && Number.isFinite(x.lat) && Number.isFinite(x.lng) && !(x.lat === 0 && x.lng === 0))
+      .sort((p1, p2) => ((p1.lat - lat) ** 2 + ((p1.lng - lng) * k) ** 2) - ((p2.lat - lat) ** 2 + ((p2.lng - lng) * k) ** 2))[0];
+    try {
+      if (nearest) {
+        const dLat = Math.abs(nearest.lat - lat) * 1.3 + 0.002, dLng = Math.abs(nearest.lng - lng) * 1.3 + 0.002;
+        map.flyToBounds(L.latLngBounds([[lat - dLat, lng - dLng], [lat + dLat, lng + dLng]]), { maxZoom: 15, padding: [30, 30], duration: 0.8 });
+      } else {
+        map.flyTo([lat, lng], 15, { duration: 0.8 });
+      }
+    } catch { /* a camera move never takes the page down */ }
+  }
+  function clearAnchor() {
+    if (addrMarkerRef.current) { addrMarkerRef.current.remove(); addrMarkerRef.current = null; }
+    if (userMarkerRef.current) { userMarkerRef.current.remove(); userMarkerRef.current = null; }
+    setAnchor(null);
+  }
+
   // A typed street address that isn't a project: look it up (OpenStreetMap's
   // Nominatim, only on a button press, never per keystroke, per its usage
   // policy), mark it, and let the list show the projects nearest it.
@@ -547,6 +583,7 @@ function MapPage() {
         return;
       }
       if (addrMarkerRef.current) addrMarkerRef.current.remove();
+      if (userMarkerRef.current) { userMarkerRef.current.remove(); userMarkerRef.current = null; }
       addrMarkerRef.current = L.circleMarker([lat, lng], {
         radius: 9, color: "#ffffff", weight: 3, fillColor: "#111827", fillOpacity: 1,
       }).addTo(map).bindTooltip(q, { direction: "top", offset: [0, -10], permanent: true });
@@ -555,18 +592,8 @@ function MapPage() {
       setSearch("");          // the list goes back to following the map…
       setInViewOnly(true);    // …nearest this address first
       if (window.innerWidth < 768) setSheet("hidden"); // show the map; "N sites here" opens the list
-      // Frame the address with its nearest project, so the list is never empty:
-      // street level when something is close, wider when the nearest is farther.
-      const k = Math.cos((lat * Math.PI) / 180);
-      const nearest = SITES
-        .filter(x => activeFilters.has(x.status) && Number.isFinite(x.lat) && Number.isFinite(x.lng) && !(x.lat === 0 && x.lng === 0))
-        .sort((p1, p2) => ((p1.lat - lat) ** 2 + ((p1.lng - lng) * k) ** 2) - ((p2.lat - lat) ** 2 + ((p2.lng - lng) * k) ** 2))[0];
-      if (nearest) {
-        const dLat = Math.abs(nearest.lat - lat) * 1.3 + 0.002, dLng = Math.abs(nearest.lng - lng) * 1.3 + 0.002;
-        map.flyToBounds(L.latLngBounds([[lat - dLat, lng - dLng], [lat + dLat, lng + dLng]]), { maxZoom: 15, padding: [30, 30], duration: 0.8 });
-      } else {
-        map.flyTo([lat, lng], 15, { duration: 0.8 });
-      }
+      setAnchor({ lat, lng, label: q });
+      frameNear(lat, lng);
     } catch {
       setGeoState("none");
     }
@@ -587,7 +614,11 @@ function MapPage() {
         userMarkerRef.current = L.circleMarker([latitude, longitude], {
           radius: 8, color: "#ffffff", weight: 3, fillColor: "#2563eb", fillOpacity: 1,
         }).addTo(map).bindTooltip("You are here", { direction: "top", offset: [0, -8] });
-        map.flyTo([latitude, longitude], 15, { duration: 0.8 });
+        if (addrMarkerRef.current) { addrMarkerRef.current.remove(); addrMarkerRef.current = null; }
+        setAnchor({ lat: latitude, lng: longitude, label: "your location" });
+        setSearch("");
+        setInViewOnly(true);
+        frameNear(latitude, longitude);
       },
       () => setLocating(false), // permission denied / unavailable — silently no-op
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
@@ -681,7 +712,8 @@ function MapPage() {
   const listSites = followMap
     ? (() => {
         const k = Math.cos((viewport!.lat * Math.PI) / 180);
-        const d = (s: DevelopmentSite) => (s.lat - viewport!.lat) ** 2 + ((s.lng - viewport!.lng) * k) ** 2;
+        const o = anchor || viewport!;
+        const d = (s: DevelopmentSite) => (s.lat - o.lat) ** 2 + ((s.lng - o.lng) * k) ** 2;
         return filteredSites.filter(inView).sort((a, b) => d(a) - d(b));
       })()
     : filteredSites;
@@ -793,7 +825,7 @@ function MapPage() {
                 onToggleAll={() => setActiveFilters(p => p.size === ALL_STATUSES.length ? new Set() : new Set(ALL_STATUSES))}
                 onSelect={flyTo}
                 dataState={dataState} onRetry={loadSites}
-                geoState={geoState} onGoToAddress={goToAddress}
+                geoState={geoState} onGoToAddress={goToAddress} anchor={anchor} onClearAnchor={clearAnchor}
               />
             )}
           </aside>
@@ -898,7 +930,7 @@ function MapPage() {
                     onToggleAll={() => setActiveFilters(p => p.size === ALL_STATUSES.length ? new Set() : new Set(ALL_STATUSES))}
                     onSelect={(site) => { flyTo(site); setSheet("detail"); }}
                     dataState={dataState} onRetry={loadSites}
-                    geoState={geoState} onGoToAddress={goToAddress}
+                    geoState={geoState} onGoToAddress={goToAddress} anchor={anchor} onClearAnchor={clearAnchor}
                   />
                 </div>
                 {/* Sponsor footer inside sheet */}
@@ -1249,7 +1281,7 @@ type ListMode = {
   stageCounts: Record<string, number>; // pins per stage, in view or overall
 };
 
-function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, activeFilters, search, selected, tenantHits = {}, onSearch, onToggleFilter, onToggleAll, onSelect, dataState, onRetry, geoState = "idle", onGoToAddress }: {
+function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, activeFilters, search, selected, tenantHits = {}, onSearch, onToggleFilter, onToggleAll, onSelect, dataState, onRetry, geoState = "idle", onGoToAddress, anchor = null, onClearAnchor }: {
   filteredSites: DevelopmentSite[];
   allSites: DevelopmentSite[];
   listMode: ListMode;
@@ -1267,6 +1299,8 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
   onRetry: () => void;
   geoState?: "idle" | "busy" | "none";
   onGoToAddress?: (q: string) => void;
+  anchor?: { lat: number; lng: number; label: string } | null;
+  onClearAnchor?: () => void;
 }) {
   const sans = { fontFamily: "Arial, Helvetica, sans-serif" };
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -1335,6 +1369,14 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
           </button>
         )}
       </div>
+      {anchor && !listMode.searching && (
+        <div className="px-4 py-1.5 border-b border-black/5 shrink-0 flex items-center justify-between gap-2 text-[11px] text-black/55">
+          <span className="truncate">Distances from <span className="font-semibold text-neutral-800">{anchor.label}</span></span>
+          {onClearAnchor && (
+            <button onClick={onClearAnchor} className="shrink-0 font-semibold hover:opacity-70" style={{ color: BRAND }}>Clear</button>
+          )}
+        </div>
+      )}
       <div ref={listRef} className="flex-1 overflow-y-auto min-h-0" onMouseLeave={() => onHover?.(null)}>
         {/* A street address ("1212 W Lindsey"), or nothing matched: offer to go
             there on the map and list what's near it. */}
@@ -1388,7 +1430,10 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
                 <span className="text-sm font-semibold text-neutral-900 leading-snug">{site.name}</span>
                 <span className="w-2.5 h-2.5 rounded-full shrink-0 mt-1" style={{ background: cfg.dot }} />
               </div>
-              <div className="mt-0.5 text-xs text-black/50 truncate">{site.address}</div>
+              <div className="mt-0.5 flex items-baseline gap-1.5 text-xs text-black/50">
+                <span className="min-w-0 truncate">{site.address}</span>
+                {anchor && <span className="shrink-0 font-medium text-neutral-600 tabular-nums">· {milesLabel(distMeters(anchor.lat, anchor.lng, site.lat, site.lng))}</span>}
+              </div>
               {tenantHits[site.id] && <div className="mt-0.5 text-xs font-medium text-neutral-700 truncate">{tenantHits[site.id]} is here</div>}
               <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1"><StatusBadge status={site.status} closedOn={site.closedOn} />{opensText(site) && <span className="text-[11px] font-medium text-neutral-600">{opensText(site).replace("Expected to open", "Opens")}</span>}</div>
             </button>
