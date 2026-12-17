@@ -4,6 +4,11 @@
 /_next/static/*
   Cache-Control: public, max-age=31536000, immutable
 
+# Leaflet and its cluster plugin, served from our own domain (not unpkg), in
+# version-numbered folders: a new version gets a new path, so cache forever.
+/vendor/*
+  Cache-Control: public, max-age=31536000, immutable
+
 # Every map host is HTTPS-only behind Cloudflare — pin it for a year (no
 # preload, so it stays reversible). Geolocation stays allowed for this origin
 # only: the "locate me" button uses it. No X-Frame-Options/frame-ancestors —

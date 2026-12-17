@@ -299,9 +299,9 @@ function MapPage() {
 
     // Leaflet + MarkerCluster stylesheets.
     ([
-      ["leaflet-css", "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"],
-      ["mcluster-css", "https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"],
-      ["mcluster-css-default", "https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"],
+      ["leaflet-css", "/vendor/leaflet-1.9.4/leaflet.css"],
+      ["mcluster-css", "/vendor/markercluster-1.5.3/MarkerCluster.css"],
+      ["mcluster-css-default", "/vendor/markercluster-1.5.3/MarkerCluster.Default.css"],
     ] as const).forEach(([id, href]) => {
       if (!document.querySelector(`#${id}`)) {
         document.head.appendChild(Object.assign(document.createElement("link"), { id, rel: "stylesheet", href }));
@@ -310,16 +310,18 @@ function MapPage() {
 
     const loadScript = (src: string) => new Promise<void>((resolve) => {
       if (document.querySelector(`script[src="${src}"]`)) { resolve(); return; }
-      document.head.appendChild(Object.assign(document.createElement("script"), { src, onload: () => resolve() }));
+      // A failed load resolves too, so the map still starts (unclustered if
+      // only the cluster plugin is missing) instead of waiting forever.
+      document.head.appendChild(Object.assign(document.createElement("script"), { src, onload: () => resolve(), onerror: () => resolve() }));
     });
 
     (async () => {
       const W = window as any;
-      if (!W.L) await loadScript("https://unpkg.com/leaflet@1.9.4/dist/leaflet.js");
+      if (!W.L) await loadScript("/vendor/leaflet-1.9.4/leaflet.js");
       // MarkerCluster augments the global L; load it before we init the map. If
       // it fails, initMap still runs and falls back to an unclustered group.
       if (W.L && !W.L.markerClusterGroup) {
-        await loadScript("https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js");
+        await loadScript("/vendor/markercluster-1.5.3/leaflet.markercluster.js");
       }
       if (W.L) initMap(W.L);
     })();
