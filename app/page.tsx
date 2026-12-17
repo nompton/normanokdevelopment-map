@@ -42,6 +42,19 @@ function markerIcon(L: any, dot: string, selected: boolean) {
   return L.divIcon({ className: "", html: markerHtml(dot, selected), iconSize: [s, s], iconAnchor: [a, a] });
 }
 
+// On phones the detail sheet covers the bottom 60% of the map, so a pin centred
+// on the map sits behind it. Aim the camera so the pin lands in the middle of
+// the strip still showing above the sheet. Desktop (sidebar layout) is unchanged.
+function cameraTarget(map: any, lat: number, lng: number, zoom: number): [number, number] {
+  try {
+    if (typeof window === "undefined" || window.innerWidth >= 768) return [lat, lng];
+    const sheetH = window.innerHeight * 0.6;
+    const p = map.project([lat, lng], zoom).add([0, sheetH / 2]);
+    const c = map.unproject(p, zoom);
+    return Number.isFinite(c.lat) && Number.isFinite(c.lng) ? [c.lat, c.lng] : [lat, lng];
+  } catch { return [lat, lng]; }
+}
+
 // "2026-11-14" → "Nov 14, 2026"; "2026-11" → "Nov 2026" (parsed by hand so
 // no time zone can shift the day).
 function closedOnLabel(v?: string): string {
@@ -314,7 +327,15 @@ function MapPage() {
       const marker = L.marker([site.lat, site.lng], { icon: markerIcon(L, cfg.dot, false), title: site.name, zIndexOffset: zForStatus(site.status) });
       // Hover label so a dot is identifiable without opening it.
       marker.bindTooltip(site.name, { direction: "top", offset: [0, -8], opacity: 0.95 });
-      marker.on("click", () => { setSelected(site); setSheet("detail"); });
+      marker.on("click", () => {
+        setSelected(site); setSheet("detail");
+        try {
+          if (window.innerWidth < 768) {
+            const z = map.getZoom();
+            map.panTo(cameraTarget(map, site.lat, site.lng, z), { animate: true, duration: 0.4 });
+          }
+        } catch { /* never crash on a camera move */ }
+      });
       cluster.addLayer(marker); // filter effect prunes to the active statuses
       markersRef.current[site.id] = marker;
     });
@@ -372,7 +393,7 @@ function MapPage() {
         if (!map) return;
         try {
           const size = map.getSize();
-          if (size.x > 0 && size.y > 0) map.flyTo([s.lat, s.lng], 17, { duration: 0.8 });
+          if (size.x > 0 && size.y > 0) map.flyTo(cameraTarget(map, s.lat, s.lng, 17), 17, { duration: 0.8 });
           else map.setView([s.lat, s.lng], 17, { animate: false });
         } catch { try { map.setView([s.lat, s.lng], 17, { animate: false }); } catch { /* ignore */ } }
       };
@@ -491,7 +512,9 @@ function MapPage() {
 
   function flyTo(site: DevelopmentSite) {
     setSelected(site);
-    mapInstanceRef.current?.flyTo([site.lat, site.lng], 17, { duration: 0.8 });
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    try { map.flyTo(cameraTarget(map, site.lat, site.lng, 17), 17, { duration: 0.8 }); } catch { /* never crash on a camera move */ }
   }
 
   // Center the map on the visitor so they can see what's developing near them.
