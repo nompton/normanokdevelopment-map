@@ -132,6 +132,7 @@ function MapPage() {
   const [mapReady, setMapReady]     = useState(false);
   const [dataState, setDataState]   = useState<"loading" | "ok" | "error">("loading");
   const [locating, setLocating]     = useState(false);
+  const [keyOpen, setKeyOpen]   = useState(false);
   // The map's current viewport — the sidebar list follows it (only pins you can
   // see, nearest the centre first) unless the reader asks for every site.
   const [viewport, setViewport]     = useState<{ s: number; w: number; n: number; e: number; lat: number; lng: number } | null>(null);
@@ -232,6 +233,19 @@ function MapPage() {
           })
         : L.layerGroup();
       map.addLayer(clusterRef.current);
+      // Cluster bubbles are Leaflet buttons with only a number in them: give each
+      // one a spoken name ("5 sites, zoom in") whenever the map settles.
+      const labelClusters = () => {
+        map.getContainer().querySelectorAll(".leaflet-marker-icon").forEach((el: Element) => {
+          const n = (el.textContent || "").trim();
+          if (/^\d+$/.test(n) && el.getAttribute("aria-label") !== `${n} sites, zoom in`) {
+            el.setAttribute("aria-label", `${n} sites, zoom in`);
+            el.setAttribute("title", `${n} sites, zoom in`);
+          }
+        });
+      };
+      map.on("moveend zoomend layeradd", () => setTimeout(labelClusters, 0));
+      clusterRef.current.on?.("animationend", labelClusters);
 
       // Keep the sidebar in step with what's on screen (moveend also fires
       // after zooms, flyTo and resizes).
@@ -708,6 +722,47 @@ function MapPage() {
         {/* Map — always fills remaining space */}
         <div className="relative flex-1 min-h-0">
           <div ref={mapRef} className="w-full h-full" />
+
+          {/* Key: what the pin colours mean. Only the stages that have pins. */}
+          {(() => {
+            const counts = SITES.reduce((m, s) => { m[s.status] = (m[s.status] || 0) + 1; return m; }, {} as Record<string, number>);
+            const stages = ALL_STATUSES.filter(st => counts[st]);
+            if (!stages.length) return null;
+            return (
+              <div className="absolute top-3 left-3 z-[1000]">
+                <button
+                  onClick={() => setKeyOpen(o => !o)}
+                  aria-expanded={keyOpen}
+                  aria-controls="map-key"
+                  className="flex h-10 items-center gap-1.5 rounded-full border border-black/10 bg-white px-3 text-xs font-semibold text-neutral-800 shadow-md hover:bg-neutral-50">
+                  <span className="flex -space-x-1" aria-hidden="true">
+                    {stages.slice(0, 4).map(st => (
+                      <span key={st} className="h-2.5 w-2.5 rounded-full border border-white" style={{ background: STATUS_CONFIG[st].dot }} />
+                    ))}
+                  </span>
+                  Key
+                </button>
+                {keyOpen && (
+                  <ul id="map-key" className="mt-2 w-56 rounded-xl border border-black/10 bg-white p-2 text-xs shadow-lg">
+                    {stages.map(st => (
+                      <li key={st} className="flex items-start gap-2 rounded-lg px-2 py-1.5" title={STATUS_CONFIG[st].tip}>
+                        <span className="mt-0.5 h-3 w-3 shrink-0 rounded-full border-2 border-white shadow" style={{ background: STATUS_CONFIG[st].dot }} aria-hidden="true" />
+                        <span className="flex-1">
+                          <span className="font-semibold text-neutral-900">{STATUS_CONFIG[st].label}</span>
+                          <span className="block text-[11px] leading-snug text-neutral-500">{STATUS_CONFIG[st].tip}</span>
+                        </span>
+                        <span className="tabular-nums text-neutral-500">{counts[st]}</span>
+                      </li>
+                    ))}
+                    <li className="flex items-center gap-2 px-2 pt-1.5 pb-1 text-[11px] text-neutral-500 border-t border-black/5 mt-1">
+                      <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-white" style={{ background: BRAND }} aria-hidden="true">5</span>
+                      A number is a group of sites. Tap it to zoom in.
+                    </li>
+                  </ul>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Locate me — center on the visitor */}
           <button
