@@ -555,7 +555,18 @@ function MapPage() {
       setSearch("");          // the list goes back to following the map…
       setInViewOnly(true);    // …nearest this address first
       if (window.innerWidth < 768) setSheet("hidden"); // show the map; "N sites here" opens the list
-      map.flyTo([lat, lng], 15, { duration: 0.8 });
+      // Frame the address with its nearest project, so the list is never empty:
+      // street level when something is close, wider when the nearest is farther.
+      const k = Math.cos((lat * Math.PI) / 180);
+      const nearest = SITES
+        .filter(x => activeFilters.has(x.status) && Number.isFinite(x.lat) && Number.isFinite(x.lng) && !(x.lat === 0 && x.lng === 0))
+        .sort((p1, p2) => ((p1.lat - lat) ** 2 + ((p1.lng - lng) * k) ** 2) - ((p2.lat - lat) ** 2 + ((p2.lng - lng) * k) ** 2))[0];
+      if (nearest) {
+        const dLat = Math.abs(nearest.lat - lat) * 1.3 + 0.002, dLng = Math.abs(nearest.lng - lng) * 1.3 + 0.002;
+        map.flyToBounds(L.latLngBounds([[lat - dLat, lng - dLng], [lat + dLat, lng + dLng]]), { maxZoom: 15, padding: [30, 30], duration: 0.8 });
+      } else {
+        map.flyTo([lat, lng], 15, { duration: 0.8 });
+      }
     } catch {
       setGeoState("none");
     }
