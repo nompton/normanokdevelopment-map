@@ -150,6 +150,8 @@ function MapPage() {
   // see, nearest the centre first) unless the reader asks for every site.
   const [viewport, setViewport]     = useState<{ s: number; w: number; n: number; e: number; lat: number; lng: number } | null>(null);
   const [inViewOnly, setInViewOnly] = useState(true);
+  const [geoState, setGeoState]     = useState<"idle" | "busy" | "none">("idle");
+  const addrMarkerRef = useRef<any>(null);
 
   // ── LIVE DATA ─────────────────────────────────────────────────────────────
   // Pull sites from the news-site backend so they can be managed from one admin.
@@ -517,6 +519,49 @@ function MapPage() {
     try { map.flyTo(cameraTarget(map, site.lat, site.lng, 17), 17, { duration: 0.8 }); } catch { /* never crash on a camera move */ }
   }
 
+  // A typed street address that isn't a project: look it up (OpenStreetMap's
+  // Nominatim, only on a button press, never per keystroke, per its usage
+  // policy), mark it, and let the list show the projects nearest it.
+  async function goToAddress(text: string) {
+    const map = mapInstanceRef.current;
+    const L = (window as any).L;
+    const q = text.trim();
+    if (!map || !L || !q) return;
+    setGeoState("busy");
+    try {
+      const town = SITE.place.split(",")[0];
+      const full = new RegExp(`\\b${town}\\b`, "i").test(q) ? q : `${q}, ${SITE.place}`;
+      const [lat0, lng0] = SITE.center;
+      const u = new URL("https://nominatim.openstreetmap.org/search");
+      u.searchParams.set("format", "jsonv2");
+      u.searchParams.set("limit", "1");
+      u.searchParams.set("countrycodes", "us");
+      u.searchParams.set("viewbox", `${lng0 - 0.3},${lat0 + 0.3},${lng0 + 0.3},${lat0 - 0.3}`);
+      u.searchParams.set("q", full);
+      const r = await fetch(u.toString(), { headers: { Accept: "application/json" } });
+      const hits = r.ok ? await r.json() : [];
+      const lat = Number(hits?.[0]?.lat), lng = Number(hits?.[0]?.lon);
+      // Only accept a spot near this city, so "Main St" can't fly to Ohio.
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat - lat0) > 0.5 || Math.abs(lng - lng0) > 0.5) {
+        setGeoState("none");
+        return;
+      }
+      if (addrMarkerRef.current) addrMarkerRef.current.remove();
+      addrMarkerRef.current = L.circleMarker([lat, lng], {
+        radius: 9, color: "#ffffff", weight: 3, fillColor: "#111827", fillOpacity: 1,
+      }).addTo(map).bindTooltip(q, { direction: "top", offset: [0, -10], permanent: true });
+      setGeoState("idle");
+      setSelected(null);
+      setSearch("");          // the list goes back to following the map…
+      setInViewOnly(true);    // …nearest this address first
+      if (window.innerWidth < 768) setSheet("hidden"); // show the map; "N sites here" opens the list
+      map.flyTo([lat, lng], 15, { duration: 0.8 });
+    } catch {
+      setGeoState("none");
+    }
+  }
+  useEffect(() => { setGeoState("idle"); }, [search]);
+
   // Center the map on the visitor so they can see what's developing near them.
   function locateMe() {
     const map = mapInstanceRef.current;
@@ -737,6 +782,7 @@ function MapPage() {
                 onToggleAll={() => setActiveFilters(p => p.size === ALL_STATUSES.length ? new Set() : new Set(ALL_STATUSES))}
                 onSelect={flyTo}
                 dataState={dataState} onRetry={loadSites}
+                geoState={geoState} onGoToAddress={goToAddress}
               />
             )}
           </aside>
@@ -841,6 +887,7 @@ function MapPage() {
                     onToggleAll={() => setActiveFilters(p => p.size === ALL_STATUSES.length ? new Set() : new Set(ALL_STATUSES))}
                     onSelect={(site) => { flyTo(site); setSheet("detail"); }}
                     dataState={dataState} onRetry={loadSites}
+                    geoState={geoState} onGoToAddress={goToAddress}
                   />
                 </div>
                 {/* Sponsor footer inside sheet */}
@@ -1191,7 +1238,7 @@ type ListMode = {
   stageCounts: Record<string, number>; // pins per stage, in view or overall
 };
 
-function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, activeFilters, search, selected, tenantHits = {}, onSearch, onToggleFilter, onToggleAll, onSelect, dataState, onRetry }: {
+function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, activeFilters, search, selected, tenantHits = {}, onSearch, onToggleFilter, onToggleAll, onSelect, dataState, onRetry, geoState = "idle", onGoToAddress }: {
   filteredSites: DevelopmentSite[];
   allSites: DevelopmentSite[];
   listMode: ListMode;
@@ -1207,6 +1254,8 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
   onSelect: (s: DevelopmentSite) => void;
   dataState: "loading" | "ok" | "error";
   onRetry: () => void;
+  geoState?: "idle" | "busy" | "none";
+  onGoToAddress?: (q: string) => void;
 }) {
   const sans = { fontFamily: "Arial, Helvetica, sans-serif" };
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -1219,7 +1268,7 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
     <div className="flex flex-col flex-1 overflow-hidden min-h-0" style={sans}>
       {/* Search + filter toggle row */}
       <div className="px-3 pt-2 pb-2 flex gap-2 shrink-0">
-        <input type="text" placeholder="Search sites…" value={search} onChange={e => onSearch(e.target.value)}
+        <input type="text" placeholder="Search projects or an address…" aria-label="Search projects or an address" value={search} onChange={e => onSearch(e.target.value)}
           className="flex-1 rounded-lg border border-black/15 px-3 py-2 text-xs focus:outline-none"
           onFocus={e => e.target.style.borderColor = BRAND}
           onBlur={e => e.target.style.borderColor = "rgba(0,0,0,0.15)"} />
@@ -1276,6 +1325,29 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
         )}
       </div>
       <div ref={listRef} className="flex-1 overflow-y-auto min-h-0" onMouseLeave={() => onHover?.(null)}>
+        {/* A street address ("1212 W Lindsey"), or nothing matched: offer to go
+            there on the map and list what's near it. */}
+        {onGoToAddress && search.trim().length >= 4 && (/^\d+\s+\S/.test(search.trim()) || filteredSites.length === 0) && (
+          <div className="px-4 py-2.5 border-b border-black/5">
+            <button
+              onClick={() => onGoToAddress(search)}
+              disabled={geoState === "busy"}
+              className="flex w-full items-center gap-2 rounded-lg border border-black/10 px-3 py-2 text-left text-xs font-semibold hover:bg-black/[0.03] disabled:opacity-60"
+              style={{ color: BRAND }}>
+              <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" />
+              </svg>
+              <span className="min-w-0 flex-1 truncate">
+                {geoState === "busy" ? "Finding it…" : <>Go to “{search.trim()}” and see what’s nearby</>}
+              </span>
+            </button>
+            {geoState === "none" && (
+              <p className="mt-1.5 text-[11px] text-black/50" role="status">
+                Couldn’t find that address near here. Try the full street name, like “1212 W Lindsey St”.
+              </p>
+            )}
+          </div>
+        )}
         {filteredSites.length === 0 && (
           allSites.length === 0 && dataState === "loading" ? (
             <div className="px-4 py-8 text-center text-xs text-black/40">Loading development projects…</div>
