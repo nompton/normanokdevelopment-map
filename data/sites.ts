@@ -40,6 +40,7 @@ export interface DevelopmentSite {
   opens?: string; // not open yet: when it's expected to open, as reported ("Spring 2027")
   replaces?: string; // id of the closed/vacant pin this business took over
   documents?: { title: string; url: string }[]; // city agendas, staff reports, plats (links)
+  addedOn?: string; // "YYYY-MM-DD" the pin was added (from /api/sites); recent ones show "New"
 }
 
 export const SITES: DevelopmentSite[] = [

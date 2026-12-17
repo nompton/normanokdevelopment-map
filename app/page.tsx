@@ -95,6 +95,29 @@ function StatusBadge({ status, closedOn }: { status: SiteStatus; closedOn?: stri
   );
 }
 
+// A pin added in the last 30 days gets an "Added Dec 7" badge (addedOn is a plain date, parsed by
+// hand so no time zone can shift it).
+const NEW_DAYS = 30;
+function addedDate(v?: string): Date | null {
+  const m = String(v || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+}
+function isNew(site: Pick<DevelopmentSite, "addedOn">): boolean {
+  const d = addedDate(site.addedOn);
+  return !!d && (Date.now() - d.getTime()) / 86400000 < NEW_DAYS;
+}
+function NewBadge({ addedOn }: { addedOn?: string }) {
+  const d = addedDate(addedOn);
+  if (!d) return null;
+  const when = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return (
+    <span className="inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold"
+      style={{ borderColor: BRAND, color: BRAND }} title={`Added to the map ${when}`}>
+      Added {when}
+    </span>
+  );
+}
+
 // "101" / "A" → "Suite 101" / "Suite A"; "C & D" → "Suites C & D"; "Unit 4" stays as typed.
 function suiteLabel(s: string) {
   const v = String(s).trim();
@@ -158,6 +181,7 @@ function MapPage() {
   // see, nearest the centre first) unless the reader asks for every site.
   const [viewport, setViewport]     = useState<{ s: number; w: number; n: number; e: number; lat: number; lng: number } | null>(null);
   const [inViewOnly, setInViewOnly] = useState(true);
+  const [newOnly, setNewOnly]       = useState(false); // "What's new": only pins added recently
   const [geoState, setGeoState]     = useState<"idle" | "busy" | "none">("idle");
   const addrMarkerRef = useRef<any>(null);
   // Where distances are measured from: an address the reader looked up, or
@@ -600,7 +624,22 @@ function MapPage() {
       setGeoState("none");
     }
   }
-  useEffect(() => { setGeoState("idle"); }, [search]);
+  // Typing a search leaves the "What's new" view (the chip hides while searching).
+  useEffect(() => { setGeoState("idle"); if (search.trim()) setNewOnly(false); }, [search]);
+  function toggleNewOnly() {
+    const on = !newOnly;
+    setNewOnly(on);
+    if (!on) return;
+    setSearch("");
+    const map = mapInstanceRef.current;
+    const L = (window as any).L;
+    const pts = SITES.filter(s => isNew(s) && activeFilters.has(s.status) && Number.isFinite(s.lat) && !(s.lat === 0 && s.lng === 0));
+    if (!map || !L || !pts.length) return;
+    try {
+      if (pts.length === 1) map.flyTo([pts[0].lat, pts[0].lng], 15, { duration: 0.8 });
+      else map.flyToBounds(L.latLngBounds(pts.map(s => [s.lat, s.lng])), { padding: [40, 40], maxZoom: 15, duration: 0.8 });
+    } catch { /* a camera move never takes the page down */ }
+  }
 
   // Center the map on the visitor so they can see what's developing near them.
   function locateMe() {
@@ -658,8 +697,10 @@ function MapPage() {
       if (hit) tenantHits[id] = hit;
     }
   }
+  const newCount = SITES.filter(isNew).length;
   const filteredSites = SITES.filter(s =>
     activeFilters.has(s.status) &&
+    (!newOnly || isNew(s)) &&
     (q === "" || hasAll(pinText(s)) || !!tenantHits[s.id])
   );
 
@@ -708,7 +749,7 @@ function MapPage() {
   // centre first, so the list moves with the map. A search looks everywhere
   // (so you can find a project that's off-screen).
   const searching = search.trim() !== "";
-  const followMap = inViewOnly && !searching && !!viewport;
+  const followMap = inViewOnly && !searching && !newOnly && !!viewport;
   const inView = (s: DevelopmentSite) => !!viewport &&
     s.lat >= viewport.s && s.lat <= viewport.n && s.lng >= viewport.w && s.lng <= viewport.e;
   const listSites = followMap
@@ -718,7 +759,9 @@ function MapPage() {
         const d = (s: DevelopmentSite) => (s.lat - o.lat) ** 2 + ((s.lng - o.lng) * k) ** 2;
         return filteredSites.filter(inView).sort((a, b) => d(a) - d(b));
       })()
-    : filteredSites;
+    : newOnly
+      ? [...filteredSites].sort((a, b) => String(b.addedOn || "").localeCompare(String(a.addedOn || "")))
+      : filteredSites;
   // Stage counts in the filter panel follow the list: pins in the map view
   // while the list follows the map, otherwise the whole map.
   const countBase = followMap ? SITES.filter(inView) : SITES;
@@ -828,6 +871,7 @@ function MapPage() {
                 onSelect={flyTo}
                 dataState={dataState} onRetry={loadSites}
                 geoState={geoState} onGoToAddress={goToAddress} anchor={anchor} onClearAnchor={clearAnchor}
+                newCount={newCount} newOnly={newOnly} onToggleNew={toggleNewOnly}
               />
             )}
           </aside>
@@ -933,6 +977,7 @@ function MapPage() {
                     onSelect={(site) => { flyTo(site); setSheet("detail"); }}
                     dataState={dataState} onRetry={loadSites}
                     geoState={geoState} onGoToAddress={goToAddress} anchor={anchor} onClearAnchor={clearAnchor}
+                newCount={newCount} newOnly={newOnly} onToggleNew={toggleNewOnly}
                   />
                 </div>
                 {/* Sponsor footer inside sheet */}
@@ -1167,7 +1212,10 @@ function SiteDetail({ site, articleShared, onClose, onPdf, allSites = [], onGo }
             .sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0))[0]?.url} />
       )}
       <div className="px-4 pt-4 pb-2">
-        <StatusBadge status={site.status} closedOn={site.closedOn} />
+        <div className="flex flex-wrap items-center gap-1.5">
+          <StatusBadge status={site.status} closedOn={site.closedOn} />
+          {isNew(site) && <NewBadge addedOn={site.addedOn} />}
+        </div>
         <h2 className="mt-2 text-base font-bold text-neutral-900 leading-snug">{site.name}</h2>
         {opensText(site) && <p className="mt-0.5 text-xs font-semibold text-neutral-800">{opensText(site)}</p>}
         <p className="mt-0.5 text-xs text-black/50">{site.address}</p>
@@ -1283,7 +1331,7 @@ type ListMode = {
   stageCounts: Record<string, number>; // pins per stage, in view or overall
 };
 
-function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, activeFilters, search, selected, tenantHits = {}, onSearch, onToggleFilter, onToggleAll, onSelect, dataState, onRetry, geoState = "idle", onGoToAddress, anchor = null, onClearAnchor }: {
+function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, activeFilters, search, selected, tenantHits = {}, onSearch, onToggleFilter, onToggleAll, onSelect, dataState, onRetry, geoState = "idle", onGoToAddress, anchor = null, onClearAnchor, newCount = 0, newOnly = false, onToggleNew }: {
   filteredSites: DevelopmentSite[];
   allSites: DevelopmentSite[];
   listMode: ListMode;
@@ -1303,6 +1351,9 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
   onGoToAddress?: (q: string) => void;
   anchor?: { lat: number; lng: number; label: string } | null;
   onClearAnchor?: () => void;
+  newCount?: number;
+  newOnly?: boolean;
+  onToggleNew?: () => void;
 }) {
   const sans = { fontFamily: "Arial, Helvetica, sans-serif" };
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -1327,6 +1378,17 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
           Filter{filtered && !filtersOpen ? ` (${activeFilters.size})` : ""}
         </button>
       </div>
+
+      {/* What's new: pins added in the last 30 days, newest first. */}
+      {onToggleNew && newCount > 0 && !listMode.searching && (
+        <div className="px-3 pb-2 shrink-0">
+          <button onClick={onToggleNew} aria-pressed={newOnly}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${newOnly ? "border-transparent text-white" : "border-black/15 hover:bg-black/[0.03]"}`}
+            style={newOnly ? { background: BRAND } : { color: BRAND }}>
+            {newOnly ? "✕ " : ""}Recently added <span className={newOnly ? "text-white/80" : "text-black/40"}>{newCount}</span>
+          </button>
+        </div>
+      )}
 
       {/* Collapsible filters */}
       {filtersOpen && (
@@ -1359,13 +1421,15 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
 
       <div className="px-4 py-1.5 border-y border-black/5 shrink-0 flex items-center justify-between gap-2">
         <span className="text-[10px] font-semibold uppercase tracking-widest text-black/40">
-          {listMode.followMap
+          {newOnly
+            ? `${filteredSites.length} added in the last ${NEW_DAYS} days`
+            : listMode.followMap
             ? `${filteredSites.length} in this view`
             : listMode.searching
               ? `${filteredSites.length} match${filteredSites.length === 1 ? "" : "es"} on the whole map`
               : `${filteredSites.length} of ${allSites.length} sites`}
         </span>
-        {!listMode.searching && allSites.length > 0 && (
+        {!listMode.searching && !newOnly && allSites.length > 0 && (
           <button onClick={onToggleInView} className="text-[10px] font-semibold hover:opacity-70 whitespace-nowrap" style={{ color: BRAND }}>
             {listMode.inViewOnly ? `Show all ${listMode.totalMatching}` : "Only what’s on the map"}
           </button>
@@ -1437,7 +1501,7 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
                 {anchor && <span className="shrink-0 font-medium text-neutral-600 tabular-nums">· {milesLabel(distMeters(anchor.lat, anchor.lng, site.lat, site.lng))}</span>}
               </div>
               {tenantHits[site.id] && <div className="mt-0.5 text-xs font-medium text-neutral-700 truncate">{tenantHits[site.id]} is here</div>}
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1"><StatusBadge status={site.status} closedOn={site.closedOn} />{opensText(site) && <span className="text-[11px] font-medium text-neutral-600">{opensText(site).replace("Expected to open", "Opens")}</span>}</div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1"><StatusBadge status={site.status} closedOn={site.closedOn} />{isNew(site) && <NewBadge addedOn={site.addedOn} />}{opensText(site) && <span className="text-[11px] font-medium text-neutral-600">{opensText(site).replace("Expected to open", "Opens")}</span>}</div>
             </button>
           );
         })}
