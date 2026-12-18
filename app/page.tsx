@@ -1491,6 +1491,12 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
               Couldn&apos;t load development projects.{" "}
               <button onClick={onRetry} className="font-semibold underline" style={{ color: BRAND }}>Retry</button>
             </div>
+          ) : allSites.length === 0 ? (
+            // A city whose map has no projects yet (Noble, at launch).
+            <div className="px-5 py-8 text-center text-xs leading-relaxed text-black/50">
+              <p className="font-semibold text-neutral-800">No projects on the {resolveMapSite().place.split(",")[0]} map yet.</p>
+              <p className="mt-1">As new developments are reported, they’ll appear here. Sign up below to hear about them first.</p>
+            </div>
           ) : listMode.followMap && listMode.totalMatching > 0 ? (
             <div className="px-4 py-8 text-center text-xs text-black/40">
               No projects on this part of the map.<br />Zoom out or pan, or{" "}
