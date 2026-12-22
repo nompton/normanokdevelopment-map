@@ -22,6 +22,19 @@ const STATUS_CONFIG: Record<SiteStatus, { label: string; color: string; dot: str
 
 const ALL_STATUSES = Object.keys(STATUS_CONFIG) as SiteStatus[];
 
+// Update the address bar without Analytics counting it as a page view (see
+// GA_SCRIPT in layout.tsx). Readable commas, and Next's history state is kept.
+function quietUrl(u: URL) {
+  const w = window as any;
+  const href = u.toString().replace(/%2C/gi, ",");
+  if (href === window.location.href) return;
+  if (w.__quietReplace) w.__quietReplace(window.history.state, "", href);
+  else window.history.replaceState(window.history.state, "", href);
+}
+function track(name: string, params: Record<string, string>) {
+  try { (window as any).gtag?.("event", name, params); } catch { /* analytics is optional */ }
+}
+
 // Pin stacking by status: completed and closed sit at the bottom, cancelled above it, and
 // every active status ("the others") on top — so a finished or dead project
 // never covers a live one. Offsets are large enough to dominate Leaflet's
@@ -313,7 +326,7 @@ function MapPage() {
           const c = map.getCenter();
           const u = new URL(window.location.href);
           u.searchParams.set("v", `${c.lat.toFixed(5)},${c.lng.toFixed(5)},${map.getZoom()}`);
-          window.history.replaceState(window.history.state, "", u.toString().replace(/%2C/gi, ","));
+          quietUrl(u);
         } catch { /* hidden tab — skip */ }
       });
       syncViewport();
@@ -457,7 +470,8 @@ function MapPage() {
     const u = new URL(window.location.href);
     if (selected) u.searchParams.set("site", selected.id);
     else u.searchParams.delete("site");
-    window.history.replaceState(null, "", u.toString().replace(/%2C/gi, ","));
+    quietUrl(u);
+    if (selected) track("open_project", { project_id: selected.id, project_name: selected.name });
   }, [selected]);
 
   // ── BASE LAYER ────────────────────────────────────────────────────────────
@@ -643,7 +657,7 @@ function MapPage() {
     try {
       const u = new URL(window.location.href);
       on ? u.searchParams.set("new", "1") : u.searchParams.delete("new");
-      window.history.replaceState(window.history.state, "", u.toString().replace(/%2C/gi, ","));
+      quietUrl(u);
     } catch { /* ignore */ }
     if (!on) return;
     setSearch("");
