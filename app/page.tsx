@@ -9,6 +9,8 @@ import { fetchParcels, fetchTenantIndex, slugFromArticles, leadSignal, usd, num,
 // build-time NEXT_PUBLIC_MAP_SITE; the header/center also re-resolve per render.
 const BRAND = resolveMapSite().brand;
 const GRID_URL = "https://thegridre.com";
+// GRID's zoning lookup reads the City of Norman's own map, so it's Norman only.
+const ZONING_URL = "https://buynormanok.com/zoning/";
 
 const STATUS_CONFIG: Record<SiteStatus, { label: string; color: string; dot: string; tip: string }> = {
   proposed:             { label: "Proposed",           color: "bg-amber-50 text-amber-800 border-amber-200",         dot: "#f59e0b", tip: "Announced or rumored — no city filing yet" },
@@ -1490,6 +1492,7 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
                 {geoState === "busy" ? "Finding it…" : <>Go to “{search.trim()}” and see what’s nearby</>}
               </span>
             </button>
+            {/^\d+\s+\S/.test(search.trim()) && <ZoningLink address={search.trim()} />}
             {geoState === "none" && (
               <p className="mt-1.5 text-[11px] text-black/50" role="status">
                 Couldn’t find that address near here. Try the full street name, like “1212 W Lindsey St”.
@@ -1545,8 +1548,32 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
             projects; on desktop it stays pinned under the sidebar list. */}
         {filteredSites.length > 0 && <div className="md:hidden"><NewsletterSignup /></div>}
       </div>
+      <ZoningLink />
       <div className="hidden md:block shrink-0"><NewsletterSignup /></div>
     </div>
+  );
+}
+
+// ── ZONING LOOKUP ───────────────────────────────────────────────────────────
+// People find this map searching for Norman's zoning map, which it isn't. Send
+// them to one: pinned under the list, and offered for an address they type.
+// It's from GRID Real Estate, the map's sponsor: labeled, and marked sponsored.
+function ZoningLink({ address = "" }: { address?: string }) {
+  if (resolveMapSite().key !== "norman") return null;
+  return (
+    <a href={address ? `${ZONING_URL}?address=${encodeURIComponent(address)}` : ZONING_URL}
+      target="_blank" rel="sponsored noopener"
+      onClick={() => { try { (window as any).gtag?.("event", "zoning_link", { place: address ? "search" : "list" }); } catch {} }}
+      className={address
+        ? "mt-1.5 flex w-full items-center justify-between gap-2 rounded-lg border border-black/10 px-3 py-2 text-xs font-semibold hover:bg-black/[0.03]"
+        : "shrink-0 flex items-center justify-between gap-3 border-t border-black/10 bg-white px-4 py-2.5 hover:bg-black/[0.02]"}
+      style={address ? { color: BRAND } : undefined}>
+      <span className="min-w-0">
+        <span className={address ? "block" : "block text-xs font-semibold text-neutral-900"}>{address ? "Check this address’s zoning" : "Norman zoning map and lookup"}</span>
+        <span className="block text-[11px] font-normal text-neutral-500">From GRID Real Estate</span>
+      </span>
+      <span aria-hidden="true" className="shrink-0 text-sm" style={{ color: BRAND }}>↗</span>
+    </a>
   );
 }
 
