@@ -11,6 +11,7 @@ const BRAND = resolveMapSite().brand;
 const GRID_URL = "https://thegridre.com";
 // GRID's zoning lookup reads the City of Norman's own map, so it's Norman only.
 const ZONING_URL = "https://buynormanok.com/zoning/";
+const ALERTS_URL = "https://investnorman.com/contact";
 
 const STATUS_CONFIG: Record<SiteStatus, { label: string; color: string; dot: string; tip: string }> = {
   proposed:             { label: "Proposed",           color: "bg-amber-50 text-amber-800 border-amber-200",         dot: "#f59e0b", tip: "Announced or rumored — no city filing yet" },
@@ -1348,6 +1349,11 @@ function SiteDetail({ site, articleShared, onClose, onPdf, allSites = [], onGo }
             No site plan on file yet
           </div>
         )}
+        <AlertsLink project={site.name} />
+        <a href={`${resolveMapSite().homeUrl}/contact`} target="_blank" rel="noopener"
+          className="mt-3 block py-1 text-xs text-neutral-600 hover:underline">
+          Know something about this project? <span className="font-semibold" style={{ color: BRAND }}>Tell us</span>
+        </a>
       </div>
     </div>
   );
@@ -1571,6 +1577,24 @@ function ZoningLink({ address = "" }: { address?: string }) {
       <span className="min-w-0">
         <span className={address ? "block" : "block text-xs font-semibold text-neutral-900"}>{address ? "Check this address’s zoning" : "Norman zoning map and lookup"}</span>
         <span className="block text-[11px] font-normal text-neutral-500">From GRID Real Estate</span>
+      </span>
+      <span aria-hidden="true" className="shrink-0 text-sm" style={{ color: BRAND }}>↗</span>
+    </a>
+  );
+}
+
+// ── PROPERTY ALERTS ─────────────────────────────────────────────────────────
+// Under a Norman project's details: GRID's property alerts form, with the
+// project filled in as the area (investnorman.com reads ?near=).
+function AlertsLink({ project }: { project: string }) {
+  if (resolveMapSite().key !== "norman") return null;
+  return (
+    <a href={`${ALERTS_URL}?near=${encodeURIComponent(project)}#alerts`} target="_blank" rel="sponsored noopener"
+      onClick={() => { try { (window as any).gtag?.("event", "alerts_link", { project }); } catch {} }}
+      className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-black/10 px-3 py-2.5 hover:bg-black/[0.03]">
+      <span className="min-w-0">
+        <span className="block text-xs font-semibold" style={{ color: BRAND }}>Get property alerts near here</span>
+        <span className="block text-[11px] text-neutral-500">From GRID Real Estate</span>
       </span>
       <span aria-hidden="true" className="shrink-0 text-sm" style={{ color: BRAND }}>↗</span>
     </a>
