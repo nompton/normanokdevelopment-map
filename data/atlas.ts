@@ -73,6 +73,28 @@ export function fmtMonth(d?: string | null): string {
     return ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+m] + " " + y;
   } catch { return String(d || ""); }
 }
+// Same rules as the news site (normanokdevelopment src/lib/atlas.js).
+// ATLAS flags any non-person owner as an investor. A city, county, state,
+// school or church isn't one, and neither is a business that runs its own place
+// (Target, QuikTrip, a bank), so only holding-type names get the label.
+const PUBLIC_OWNER = /\b(city|town|county|state|united states|board of|school|university|public (works|trust)|authority|technology center|church|diocese|ministr(y|ies))\b/i;
+const HOLDING_OWNER = /\b(l ?l ?c|l ?l ?p|lp|limited partnership|trust|trt|investments?|holdings?|properties|realty|developments?|development company)\b/i;
+export function isInvestorOwned(p: Pick<Parcel, "owner" | "investorOwned" | "landUse" | "accountType">): boolean {
+  if (!p || !p.investorOwned) return false;
+  if (/exempt/i.test(`${p.landUse || ""} ${p.accountType || ""}`)) return false;
+  const owner = String(p.owner || "");
+  return HOLDING_OWNER.test(owner) && !PUBLIC_OWNER.test(owner);
+}
+
+// Assessor owner names come title-cased word by word ("City Of Norman");
+// lower-case the small joining words after the first, and write LLC, LP and
+// compass directions in capitals.
+export function ownerName(s?: string | null): string | null {
+  const t = String(s || "").trim();
+  if (!t) return null;
+  return t.split(" ").map((w, i) => (i > 0 && /^(Of|And|The|For|At|In|On|To)$/.test(w) ? w.toLowerCase() : w)).join(" ")
+    .replace(/\b(llc|lllp|llp|lp|pllc|ou|nw|ne|sw|se|ii|iii|iv)\b/gi, (w) => w.toUpperCase());
+}
 export function permitLabel(cat?: string | null): string | null {
   const s = String(cat || "").replace(/^commercial,\s*/i, "").trim();
   return s || null;
@@ -101,11 +123,11 @@ export function leadSignal(p: Parcel): Lead | null {
     return { kind: who ? "tenant" : "permit", icon: "🏗", tone: "green", label: who || kind, detail: [who ? kind : null, ...bits].filter(Boolean).join(" · "), date: latestPermit.date || "" };
   }
   if (p.salePrice) {
-    const bits = [p.saleDate ? fmtMonth(p.saleDate) : null, p.investorOwned ? "investor buyer" : null].filter(Boolean);
+    const bits = [p.saleDate ? fmtMonth(p.saleDate) : null, isInvestorOwned(p) ? "investor buyer" : null].filter(Boolean);
     return { kind: "sale", icon: "💰", tone: "green", label: `Last sold for ${usdShort(p.salePrice)}`, detail: bits.join(" · "), date: p.saleDate || "" };
   }
   if (p.owner) {
-    return { kind: "owner", icon: "🏢", tone: "neutral", label: p.owner, detail: p.investorOwned ? "Investor-owned" : "Owner of record", date: "" };
+    return { kind: "owner", icon: "🏢", tone: "neutral", label: ownerName(p.owner) || p.owner, detail: isInvestorOwned(p) ? "Investor-owned" : "Owner of record", date: "" };
   }
   if (p.sqft) {
     return { kind: "size", icon: "📐", tone: "neutral", label: `${num(p.sqft)} sq ft`, detail: [p.accountType, p.landUse].filter(Boolean).join(" · "), date: "" };

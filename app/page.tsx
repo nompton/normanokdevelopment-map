@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SITES as BUNDLED_SITES, DevelopmentSite, SiteStatus } from "../data/sites";
 import { resolveMapSite } from "../data/mapSite";
-import { fetchParcels, fetchTenantIndex, slugFromArticles, leadSignal, usd, num, fmtMonth, distMeters, cleanAddr, Parcel } from "../data/atlas";
+import { fetchParcels, fetchTenantIndex, slugFromArticles, leadSignal, ownerName, isInvestorOwned, usd, num, fmtMonth, distMeters, cleanAddr, Parcel } from "../data/atlas";
 
 // Module-level brand colour (used by SiteDetail/SiteList too). Resolved from the
 // build-time NEXT_PUBLIC_MAP_SITE; the header/center also re-resolve per render.
@@ -1122,7 +1122,7 @@ function ParcelFacts({ site, articleShared }: { site: DevelopmentSite; articleSh
     : lead?.tone === "green" ? { borderColor: `${BRAND}55`, background: `${BRAND}14`, color: BRAND }
     : { borderColor: "rgba(0,0,0,0.1)", background: "rgba(0,0,0,0.02)", color: "#374151" };
   const facts: [string, string | null][] = [
-    ["Owner", p.owner ? `${p.owner}${p.investorOwned ? " · investor" : ""}` : null],
+    ["Owner", p.owner ? `${ownerName(p.owner)}${isInvestorOwned(p) ? " · investor-owned" : ""}` : null],
     ["Last sale", p.salePrice ? `${usd(p.salePrice)}${p.saleDate ? " · " + fmtMonth(p.saleDate) : ""}` : null],
     ["Building", p.sqft ? `${num(p.sqft)} sq ft` : null],
     ["Assessed", usd(p.marketValue)],
