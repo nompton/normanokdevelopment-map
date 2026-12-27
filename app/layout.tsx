@@ -9,7 +9,7 @@ const META = {
     place: "Norman, Oklahoma",
     mapUrl: "https://map.normanokdevelopment.com",
     icon: "/icon.png",
-    brand: "#3a8a6e",
+    brand: "#237c5e",
   },
   bixby: {
     name: "Bixby Development",

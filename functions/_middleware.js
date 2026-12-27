@@ -8,7 +8,7 @@ const META = {
   norman: {
     name: 'Norman Development', place: 'Norman, Oklahoma', url: 'https://map.normanokdevelopment.com',
     og: 'https://normanokdevelopment.com/brand/nd-og.png',
-    home: 'https://normanokdevelopment.com', icon: '/icon.png', theme: '#3a8a6e',
+    home: 'https://normanokdevelopment.com', icon: '/icon.png', theme: '#237c5e',
     social: ['https://www.facebook.com/normandevelopment', 'https://www.instagram.com/normanokdevelopment'],
   },
   bixby: {

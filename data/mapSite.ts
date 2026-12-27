@@ -34,7 +34,7 @@ export const MAP_SITES: Record<MapSiteKey, MapSiteConfig> = {
     apiOrigin: "https://normanokdevelopment.com",
     center: [35.2226, -97.4395],
     zoom: 13,
-    brand: "#3a8a6e",
+    brand: "#237c5e",
     logo: "/logo.png",
     icon: "/icon.png",
     parcelService:

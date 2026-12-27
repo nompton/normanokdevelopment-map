@@ -18,7 +18,7 @@ const STATUS_CONFIG: Record<SiteStatus, { label: string; color: string; dot: str
   planned:              { label: "Planned",             color: "bg-blue-50 text-blue-800 border-blue-200",           dot: "#3b82f6", tip: "Platted, city council approved, or permits filed" },
   "under-construction": { label: "Under Construction",  color: "bg-orange-50 text-orange-800 border-orange-200",     dot: "#f97316", tip: "Actively being built" },
   completed:            { label: "Completed",           color: "bg-emerald-50 text-emerald-800 border-emerald-200",  dot: "#3a8a6e", tip: "Open / finished" },
-  cancelled:            { label: "Cancelled",           color: "bg-neutral-100 text-neutral-500 border-neutral-200", dot: "#9ca3af", tip: "Officially withdrawn or abandoned" },
+  cancelled:            { label: "Cancelled",           color: "bg-neutral-100 text-neutral-600 border-neutral-200", dot: "#9ca3af", tip: "Officially withdrawn or abandoned" },
   "no-plans":           { label: "No Active Plans",     color: "bg-violet-50 text-violet-800 border-violet-200",     dot: "#8b5cf6", tip: "Vacant/known site with nothing filed yet" },
   closed:               { label: "Closed",              color: "bg-rose-50 text-rose-800 border-rose-200",           dot: "#e11d48", tip: "Business has shut down" },
 };
@@ -841,38 +841,38 @@ function MapPage() {
             <img src={SITE.icon} alt="" className="h-7 w-7 object-contain rounded shrink-0" />
             <div className="min-w-0">
               <div className="text-white font-bold text-sm leading-tight tracking-tight">{SITE.name}</div>
-              <div className="text-white/60 text-[10px] tracking-wide uppercase hidden sm:block">Development Map</div>
+              <div className="text-white text-[10px] tracking-wide uppercase hidden sm:block">Development Map</div>
             </div>
           </button>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <div className="flex rounded-lg border border-white/30 bg-white/10 overflow-hidden text-xs font-medium">
+            <div className="flex rounded-lg border border-white/30 bg-black/10 overflow-hidden text-xs font-medium">
               <button onClick={() => setBaseMap("street")}
-                className={`px-2.5 py-1.5 transition-colors ${baseMap === "street" ? "bg-white text-black" : "text-white hover:bg-white/20"}`}>
+                className={`px-2.5 py-1.5 transition-colors ${baseMap === "street" ? "bg-white text-black" : "text-white hover:bg-black/20"}`}>
                 Map
               </button>
               <button onClick={() => setBaseMap("aerial")}
-                className={`px-2.5 py-1.5 transition-colors ${baseMap === "aerial" ? "bg-white text-black" : "text-white hover:bg-white/20"}`}>
+                className={`px-2.5 py-1.5 transition-colors ${baseMap === "aerial" ? "bg-white text-black" : "text-white hover:bg-black/20"}`}>
                 Aerial
               </button>
             </div>
             {PARCEL_SERVICE && (
               <button onClick={() => setShowParcels(!showParcels)}
-                className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors flex items-center gap-1 ${showParcels ? "bg-white text-black border-white" : "border-white/30 bg-white/10 text-white hover:bg-white/20"}`}>
+                className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors flex items-center gap-1 ${showParcels ? "bg-white text-black border-white" : "border-white/30 bg-black/10 text-white hover:bg-black/20"}`}>
                 {parcelLoading && <span className="w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin inline-block" />}
                 Parcels
               </button>
             )}
             <a href={GRID_URL} target="_blank" rel="noopener noreferrer"
-              className="hidden sm:flex items-center rounded-lg border border-white/20 bg-white/10 hover:bg-white/20 px-3 py-1.5 transition-opacity opacity-80 hover:opacity-100">
+              className="hidden sm:flex items-center rounded-lg border border-white/20 bg-black/10 hover:bg-black/20 px-3 py-1.5 transition-opacity opacity-80 hover:opacity-100">
               <img src="/grid-logo-white.png" alt="GRID Real Estate" className="h-5 object-contain" />
             </a>
             <a href={SITE.homeUrl} target="_blank" rel="noopener noreferrer"
-              className="hidden sm:flex items-center rounded-lg border border-white/20 bg-white/10 hover:bg-white/20 px-3 py-1.5 transition-opacity opacity-80 hover:opacity-100">
+              className="hidden sm:flex items-center rounded-lg border border-white/20 bg-black/10 hover:bg-black/20 px-3 py-1.5 transition-opacity opacity-80 hover:opacity-100">
               <img src={SITE.logo} alt={SITE.name} className="h-5 object-contain" />
             </a>
             <button onClick={() => setListOpen(!listOpen)}
-              className="hidden md:block rounded-lg border border-white/30 bg-white/10 hover:bg-white/20 px-2.5 py-1.5 text-xs font-medium text-white transition-colors">
+              className="hidden md:block rounded-lg border border-white/30 bg-black/10 hover:bg-black/20 px-2.5 py-1.5 text-xs font-medium text-white transition-colors">
               {listOpen ? "Hide List" : "List View"}
             </button>
           </div>
@@ -998,7 +998,7 @@ function MapPage() {
               <>
                 <div className="flex items-center justify-between px-4 py-2 shrink-0">
                   <span className="text-base font-bold">Development Sites</span>
-                  <button onClick={() => setSheet("hidden")} className="w-8 h-8 flex items-center justify-center rounded-full text-black/40 hover:bg-black/5 text-lg">✕</button>
+                  <button onClick={() => setSheet("hidden")} className="w-8 h-8 flex items-center justify-center rounded-full text-black/60 hover:bg-black/5 text-lg">✕</button>
                 </div>
                 <div className="flex-1 overflow-hidden flex flex-col min-h-0">
                   <SiteList
@@ -1021,7 +1021,7 @@ function MapPage() {
                     <div className="text-xs font-semibold leading-tight">GRID Real Estate</div>
                   </a>
                   <a href={SITE.homeUrl} target="_blank" rel="noopener noreferrer"
-                    className="text-xs text-black/40 hover:text-black/70 transition-colors">
+                    className="text-xs text-black/60 hover:text-black/70 transition-colors">
                     {SITE.homeLabel} ↗
                   </a>
                 </div>
@@ -1039,7 +1039,7 @@ function MapPage() {
                   </button>
                   <div className="flex-1" />
                   <button onClick={() => setSheet("hidden")}
-                    className="w-8 h-8 flex items-center justify-center rounded-full text-black/40 hover:bg-black/5 text-lg">✕</button>
+                    className="w-8 h-8 flex items-center justify-center rounded-full text-black/60 hover:bg-black/5 text-lg">✕</button>
                 </div>
                 <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
                   <SiteDetail site={selected} articleShared={articleShared} onClose={() => setSheet("hidden")} onPdf={() => setPdfOpen(true)} allSites={SITES} onGo={goToSite} />
@@ -1131,7 +1131,7 @@ function ParcelFacts({ site, articleShared }: { site: DevelopmentSite; articleSh
 
   return (
     <div className="px-4 pb-3">
-      <div className="text-[10px] font-semibold uppercase tracking-widest text-black/40 mb-2">Property</div>
+      <div className="text-[10px] font-semibold uppercase tracking-widest text-black/60 mb-2">Property</div>
       {(() => {
         const addr = cleanAddr(p.address);
         const title = p.note || addr;
@@ -1139,7 +1139,7 @@ function ParcelFacts({ site, articleShared }: { site: DevelopmentSite; articleSh
         return title ? (
           <div className="mb-2">
             <div className="text-xs font-semibold text-neutral-800 leading-snug">{title}</div>
-            {sub && <div className="text-[10px] text-black/45">{sub}</div>}
+            {sub && <div className="text-[10px] text-black/60">{sub}</div>}
           </div>
         ) : null;
       })()}
@@ -1148,7 +1148,7 @@ function ParcelFacts({ site, articleShared }: { site: DevelopmentSite; articleSh
           <span aria-hidden="true" className="text-sm leading-5">{lead.icon}</span>
           <div className="min-w-0">
             <div className="text-xs font-bold leading-snug">{lead.label}</div>
-            {lead.detail && <div className="text-[10px] opacity-80">{lead.detail}</div>}
+            {lead.detail && <div className="text-[10px]">{lead.detail}</div>}
           </div>
         </div>
       )}
@@ -1156,7 +1156,7 @@ function ParcelFacts({ site, articleShared }: { site: DevelopmentSite; articleSh
         <dl className="space-y-1">
           {shown.map(([k, v]) => (
             <div key={k} className="flex justify-between gap-3 text-xs">
-              <dt className="text-black/45">{k}</dt>
+              <dt className="text-black/60">{k}</dt>
               <dd className="text-right font-medium text-neutral-800">{v}</dd>
             </div>
           ))}
@@ -1164,26 +1164,26 @@ function ParcelFacts({ site, articleShared }: { site: DevelopmentSite; articleSh
       )}
       {Array.isArray(p.tenants) && p.tenants.length > 0 && (
         <div className="mt-2">
-          <div className="text-[10px] font-semibold uppercase tracking-widest text-black/40 mb-1">In this building</div>
+          <div className="text-[10px] font-semibold uppercase tracking-widest text-black/60 mb-1">In this building</div>
           <ul className="space-y-0.5">
             {p.tenants.slice(0, 6).map((t, i) => (
               <li key={`${t.suite || ""}-${t.tenant || i}`} className="flex justify-between gap-3 text-xs">
-                <span className={t.tenant ? "font-medium text-neutral-800 truncate" : "italic text-black/45"}>
+                <span className={t.tenant ? "font-medium text-neutral-800 truncate" : "italic text-black/60"}>
                   {t.tenant || "Vacant"}
-                  {!t.tenant && t.sqft ? <span className="not-italic text-black/40"> · {Number(t.sqft).toLocaleString()} sq ft</span> : null}
+                  {!t.tenant && t.sqft ? <span className="not-italic text-black/60"> · {Number(t.sqft).toLocaleString()} sq ft</span> : null}
                 </span>
-                {t.suite && <span className="shrink-0 text-black/40">{suiteLabel(t.suite)}</span>}
+                {t.suite && <span className="shrink-0 text-black/60">{suiteLabel(t.suite)}</span>}
               </li>
             ))}
-            {p.tenants.length > 6 && <li className="text-[10px] text-black/40">+{p.tenants.length - 6} more</li>}
+            {p.tenants.length > 6 && <li className="text-[10px] text-black/60">+{p.tenants.length - 6} more</li>}
           </ul>
         </div>
       )}
       {ownParcels && parcels.length > 1 && (
-        <div className="mt-1.5 text-[10px] text-black/45">Plus {parcels.length - 1} more parcel{parcels.length === 2 ? "" : "s"} in this site</div>
+        <div className="mt-1.5 text-[10px] text-black/60">Plus {parcels.length - 1} more parcel{parcels.length === 2 ? "" : "s"} in this site</div>
       )}
       <a href={GRID_URL} target="_blank" rel="noopener noreferrer"
-        className="mt-2 flex items-center gap-1.5 text-[10px] text-black/40 hover:text-black/70 transition-colors">
+        className="mt-2 flex items-center gap-1.5 text-[10px] text-black/60 hover:text-black/70 transition-colors">
         <img src="/grid-icon.svg" alt="" className="h-3.5 w-3.5 object-contain" />
         <span>Parcel intelligence powered by <span className="font-bold text-neutral-700">GRID Real Estate</span></span>
       </a>
@@ -1251,13 +1251,13 @@ function SiteDetail({ site, articleShared, onClose, onPdf, allSites = [], onGo }
         </div>
         <h2 className="mt-2 text-base font-bold text-neutral-900 leading-snug">{site.name}</h2>
         {opensText(site) && <p className="mt-0.5 text-xs font-semibold text-neutral-800">{opensText(site)}</p>}
-        <p className="mt-0.5 text-xs text-black/50">{site.address}</p>
+        <p className="mt-0.5 text-xs text-black/60">{site.address}</p>
         {[nowHere && { lead: "Now at this spot:", s: nowHere }, replaced && { lead: "Replaces", s: replaced }]
           .filter((x): x is { lead: string; s: DevelopmentSite } => !!x)
           .map(({ lead, s }) => (
             <button key={s.id} onClick={() => onGo?.(s)}
               className="mt-2 flex w-full items-center gap-2 rounded-lg border border-black/10 px-2.5 py-1.5 text-left text-xs hover:bg-black/[0.03]">
-              <span className="text-black/50 shrink-0">{lead}</span>
+              <span className="text-black/60 shrink-0">{lead}</span>
               <span className="min-w-0 flex-1 truncate font-semibold" style={{ color: BRAND }}>{s.name}</span>
               <StatusBadge status={s.status} closedOn={s.closedOn} />
             </button>
@@ -1289,14 +1289,14 @@ function SiteDetail({ site, articleShared, onClose, onPdf, allSites = [], onGo }
           <>
             {own.length > 0 && (
               <div className="px-4 pb-3">
-                <div className="text-[10px] font-semibold uppercase tracking-widest text-black/40 mb-2">Coverage</div>
+                <div className="text-[10px] font-semibold uppercase tracking-widest text-black/60 mb-2">Coverage</div>
                 <div className="space-y-2">
                   {own.map((a) => (
                     <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer" className="flex items-start gap-2 group">
                       <span className="text-xs shrink-0 font-bold mt-0.5" style={{ color: BRAND }}>↗</span>
                       <div>
                         <div className="text-xs group-hover:underline leading-snug" style={{ color: BRAND }}>{a.title}</div>
-                        {a.date && <div className="text-[10px] text-black/40 mt-0.5">{a.date}</div>}
+                        {a.date && <div className="text-[10px] text-black/60 mt-0.5">{a.date}</div>}
                       </div>
                     </a>
                   ))}
@@ -1307,14 +1307,14 @@ function SiteDetail({ site, articleShared, onClose, onPdf, allSites = [], onGo }
             )}
             {other.length > 0 && (
               <div className="px-4 pb-3">
-                <div className="text-[10px] font-semibold uppercase tracking-widest text-black/40 mb-2">Links</div>
+                <div className="text-[10px] font-semibold uppercase tracking-widest text-black/60 mb-2">Links</div>
                 <div className="space-y-2">
                   {other.map((a) => (
                     <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer" className="flex items-start gap-2 group">
                       <span className="text-xs shrink-0 mt-0.5" aria-hidden="true">🔗</span>
                       <div>
                         <div className="text-xs group-hover:underline leading-snug" style={{ color: BRAND }}>{a.title || hostOf(a.url)}</div>
-                        <div className="text-[10px] text-black/40 mt-0.5">{hostOf(a.url)}</div>
+                        <div className="text-[10px] text-black/60 mt-0.5">{hostOf(a.url)}</div>
                       </div>
                     </a>
                   ))}
@@ -1326,7 +1326,7 @@ function SiteDetail({ site, articleShared, onClose, onPdf, allSites = [], onGo }
       })()}
       {site.documents && site.documents.length > 0 && (
         <div className="px-4 pb-3">
-          <div className="text-[10px] font-semibold uppercase tracking-widest text-black/40 mb-2">City records</div>
+          <div className="text-[10px] font-semibold uppercase tracking-widest text-black/60 mb-2">City records</div>
           <div className="space-y-2">
             {site.documents.map((d) => (
               <a key={d.url} href={d.url} target="_blank" rel="noopener noreferrer" className="flex items-start gap-2 group">
@@ -1345,7 +1345,7 @@ function SiteDetail({ site, articleShared, onClose, onPdf, allSites = [], onGo }
             📄 View site plan
           </button>
         ) : site.documents && site.documents.length > 0 ? null : (
-          <div className="rounded-xl border border-black/10 bg-black/[0.02] px-3 py-2 text-xs text-black/40">
+          <div className="rounded-xl border border-black/10 bg-black/[0.02] px-3 py-2 text-xs text-black/60">
             No site plan on file yet
           </div>
         )}
@@ -1410,7 +1410,7 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
           onBlur={e => e.target.style.borderColor = "rgba(0,0,0,0.15)"} />
         <button
           onClick={() => setFiltersOpen(f => !f)}
-          className={`shrink-0 flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors ${filtersOpen ? "border-transparent text-white" : filtered ? "border-transparent text-white" : "border-black/15 text-black/50"}`}
+          className={`shrink-0 flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors ${filtersOpen ? "border-transparent text-white" : filtered ? "border-transparent text-white" : "border-black/15 text-black/60"}`}
           style={filtersOpen || filtered ? { background: BRAND } : {}}>
           {filtered && !filtersOpen && <span className="w-1.5 h-1.5 rounded-full bg-white/80" />}
           Filter{filtered && !filtersOpen ? ` (${activeFilters.size})` : ""}
@@ -1423,7 +1423,7 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
           <button onClick={onToggleNew} aria-pressed={newOnly}
             className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${newOnly ? "border-transparent text-white" : "border-black/15 hover:bg-black/[0.03]"}`}
             style={newOnly ? { background: BRAND } : { color: BRAND }}>
-            {newOnly ? "✕ " : ""}Recently added <span className={newOnly ? "text-white/80" : "text-black/40"}>{newCount}</span>
+            {newOnly ? "✕ " : ""}Recently added <span className={newOnly ? "text-white" : "text-black/60"}>{newCount}</span>
           </button>
         </div>
       )}
@@ -1443,7 +1443,7 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
                     <span className="w-2 h-2 rounded-full" style={{ background: cfg.dot }} />
                     <span className="font-medium truncate">{cfg.label}</span>
                   </span>
-                  <span className="text-black/40 tabular-nums ml-1">{count}</span>
+                  <span className="text-black/60 tabular-nums ml-1">{count}</span>
                 </button>
               );
             })}
@@ -1452,13 +1452,13 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
             <button onClick={onToggleAll} className="text-[10px] font-medium hover:opacity-70" style={{ color: BRAND }}>
               {activeFilters.size === ALL_STATUSES.length ? "clear all" : "select all"}
             </button>
-            <span className="text-[10px] text-black/35">{listMode.followMap ? "counts for this view" : "counts for the whole map"}</span>
+            <span className="text-[10px] text-black/60">{listMode.followMap ? "counts for this view" : "counts for the whole map"}</span>
           </div>
         </div>
       )}
 
       <div className="px-4 py-1.5 border-y border-black/5 shrink-0 flex items-center justify-between gap-2">
-        <span className="text-[10px] font-semibold uppercase tracking-widest text-black/40">
+        <span className="text-[10px] font-semibold uppercase tracking-widest text-black/60">
           {newOnly
             ? `${filteredSites.length} added in the last ${NEW_DAYS} days`
             : listMode.followMap
@@ -1474,7 +1474,7 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
         )}
       </div>
       {anchor && !listMode.searching && (
-        <div className="px-4 py-1.5 border-b border-black/5 shrink-0 flex items-center justify-between gap-2 text-[11px] text-black/55">
+        <div className="px-4 py-1.5 border-b border-black/5 shrink-0 flex items-center justify-between gap-2 text-[11px] text-black/60">
           <span className="truncate">Distances from <span className="font-semibold text-neutral-800">{anchor.label}</span></span>
           {onClearAnchor && (
             <button onClick={onClearAnchor} className="shrink-0 font-semibold hover:opacity-70" style={{ color: BRAND }}>Clear</button>
@@ -1500,7 +1500,7 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
             </button>
             {/^\d+\s+\S/.test(search.trim()) && <ZoningLink address={search.trim()} />}
             {geoState === "none" && (
-              <p className="mt-1.5 text-[11px] text-black/50" role="status">
+              <p className="mt-1.5 text-[11px] text-black/60" role="status">
                 Couldn’t find that address near here. Try the full street name, like “1212 W Lindsey St”.
               </p>
             )}
@@ -1508,25 +1508,25 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
         )}
         {filteredSites.length === 0 && (
           allSites.length === 0 && dataState === "loading" ? (
-            <div className="px-4 py-8 text-center text-xs text-black/40">Loading development projects…</div>
+            <div className="px-4 py-8 text-center text-xs text-black/60">Loading development projects…</div>
           ) : allSites.length === 0 && dataState === "error" ? (
-            <div className="px-4 py-8 text-center text-xs text-black/50">
+            <div className="px-4 py-8 text-center text-xs text-black/60">
               Couldn&apos;t load development projects.{" "}
               <button onClick={onRetry} className="font-semibold underline" style={{ color: BRAND }}>Retry</button>
             </div>
           ) : allSites.length === 0 ? (
             // A city whose map has no projects yet (Noble, at launch).
-            <div className="px-5 py-8 text-center text-xs leading-relaxed text-black/50">
+            <div className="px-5 py-8 text-center text-xs leading-relaxed text-black/60">
               <p className="font-semibold text-neutral-800">No projects on the {resolveMapSite().place.split(",")[0]} map yet.</p>
               <p className="mt-1">As new developments are reported, they’ll appear here. Sign up below to hear about them first.</p>
             </div>
           ) : listMode.followMap && listMode.totalMatching > 0 ? (
-            <div className="px-4 py-8 text-center text-xs text-black/40">
+            <div className="px-4 py-8 text-center text-xs text-black/60">
               No projects on this part of the map.<br />Zoom out or pan, or{" "}
               <button onClick={onToggleInView} className="font-semibold underline" style={{ color: BRAND }}>show all {listMode.totalMatching}</button>.
             </div>
           ) : (
-            <div className="px-4 py-8 text-center text-xs text-black/40">No sites match your filters.</div>
+            <div className="px-4 py-8 text-center text-xs text-black/60">No sites match your filters.</div>
           )
         )}
         {filteredSites.map(site => {
@@ -1541,7 +1541,7 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
                 <span className="text-sm font-semibold text-neutral-900 leading-snug">{site.name}</span>
                 <span className="w-2.5 h-2.5 rounded-full shrink-0 mt-1" style={{ background: cfg.dot }} />
               </div>
-              <div className="mt-0.5 flex items-baseline gap-1.5 text-xs text-black/50">
+              <div className="mt-0.5 flex items-baseline gap-1.5 text-xs text-black/60">
                 <span className="min-w-0 truncate">{site.address}</span>
                 {anchor && <span className="shrink-0 font-medium text-neutral-600 tabular-nums">· {milesLabel(distMeters(anchor.lat, anchor.lng, site.lat, site.lng))}</span>}
               </div>
@@ -1634,12 +1634,12 @@ function NewsletterSignup() {
 
   return (
     <div className="shrink-0 border-t border-black/10 px-4 py-3 bg-black/[0.015]" style={{ fontFamily: "Arial, Helvetica, sans-serif" }}>
-      <div className="text-[10px] font-semibold uppercase tracking-widest text-black/40 mb-1.5">Newsletter</div>
+      <div className="text-[10px] font-semibold uppercase tracking-widest text-black/60 mb-1.5">Newsletter</div>
       {state === "done" ? (
         <p className="text-xs text-black/60">Thanks for subscribing — we&apos;ll keep you posted on {SITE.name} news.</p>
       ) : (
         <>
-          <p className="text-xs text-black/50 mb-2 leading-snug">Get the latest {SITE.name} news in your inbox.</p>
+          <p className="text-xs text-black/60 mb-2 leading-snug">Get the latest {SITE.name} news in your inbox.</p>
           <form onSubmit={submit} className="flex gap-1.5">
             <input
               type="email"
