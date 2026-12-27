@@ -99,10 +99,17 @@ export function permitLabel(cat?: string | null): string | null {
   const s = String(cat || "").replace(/^commercial,\s*/i, "").trim();
   return s || null;
 }
+const BRANDS: Record<string, string> = { "AT&T": "AT&T", ONCUE: "OnCue", QUIKTRIP: "QuikTrip", HTEAO: "HTeaO", FIL: "fil" };
+const JOINING_WORD = /^(OF|AND|THE|FOR|AT|IN|ON|TO|BY)$/;
+const SHORT_WORD = /^(OF|AND|THE|FOR|AT|IN|ON|TO|BY|INC|CO|NEW|OLD|ONE|TWO|BIG|RED|HOT|ICE|TEA|BAR|INN|SPA|GYM|PET|CAR|SUN)$/;
 export function cap(s?: string | null): string | null {
   const t = String(s || "").trim();
   if (!t) return null;
-  return t.replace(/\b([A-Z])([A-Z'&.]+)\b/g, (m, a, b) => (m.length <= 3 ? m : a + b.toLowerCase()));
+  return t.replace(/\s+(AND|OF|THE|FOR|AT|&)$/, "").replace(/\b([A-Z])([A-Z'&.]+)\b/g, (m: string, a: string, b: string, at: number) => {
+    if (BRANDS[m]) return BRANDS[m];
+    if (at > 0 && JOINING_WORD.test(m)) return m.toLowerCase();
+    return m.length <= 3 && !SHORT_WORD.test(m) ? m : a + b.toLowerCase();
+  });
 }
 
 export function leadSignal(p: Parcel): Lead | null {
