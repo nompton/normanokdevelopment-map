@@ -1640,6 +1640,7 @@ function NewsletterSignup() {
           <form onSubmit={submit} className="flex gap-1.5">
             <input
               type="email"
+              autoComplete="email"
               required
               value={email}
               onChange={e => setEmail(e.target.value)}

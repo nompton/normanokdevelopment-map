@@ -10,3 +10,8 @@ html, body {
 
 /* A pin's tap area: round, so the clear corners don't cover a neighbour. */
 .leaflet-marker-icon.pin-tap { display: flex; align-items: center; justify-content: center; border-radius: 50%; }
+
+/* Phones: iOS Safari zooms the page when a form field under 16px gets focus. */
+@media (max-width: 639px), (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]) { font-size: 16px; }
+}
