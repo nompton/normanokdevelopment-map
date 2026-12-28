@@ -55,8 +55,8 @@ function markerHtml(dot: string, selected: boolean): string {
     : `<div style="width:14px;height:14px;background:${dot};border:2.5px solid #fff;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.4)"></div>`;
 }
 function markerIcon(L: any, dot: string, selected: boolean) {
-  const s = selected ? 22 : 14, a = s / 2;
-  return L.divIcon({ className: "", html: markerHtml(dot, selected), iconSize: [s, s], iconAnchor: [a, a] });
+  // The dot sits in a clear 28px circle, so a thumb can hit it.
+  return L.divIcon({ className: "pin-tap", html: markerHtml(dot, selected), iconSize: [28, 28], iconAnchor: [14, 14] });
 }
 
 // On phones the detail sheet covers the bottom 60% of the map, so a pin centred

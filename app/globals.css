@@ -7,3 +7,6 @@ html, body {
   margin: 0;
   padding: 0;
 }
+
+/* A pin's tap area: round, so the clear corners don't cover a neighbour. */
+.leaflet-marker-icon.pin-tap { display: flex; align-items: center; justify-content: center; border-radius: 50%; }
