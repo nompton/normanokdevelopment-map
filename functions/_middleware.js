@@ -27,6 +27,30 @@ const META = {
 const setAttr = (attr, value) => ({ element(el) { el.setAttribute(attr, value) } })
 const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
+// Recover from a deploy: for a minute or so after one, the page can come from one
+// version and its scripts or styles from the other, which answers "not found"
+// and leaves a blank or unstyled map. When one of our files fails, wait until it
+// arrives, or until the page no longer asks for it, then reload. At most 3
+// reloads in 10 minutes. First in <head>, so it's listening before any file
+// loads. (The news site has its own in index.html.)
+const HEAL = `<script>(function(){
+var busy=false,KEY='nd_map_heal';
+function reload(){try{var now=Date.now();
+var past=JSON.parse(sessionStorage.getItem(KEY)||'[]').filter(function(t){return now-t<600000});
+if(past.length>=3)return;
+sessionStorage.setItem(KEY,JSON.stringify(past.concat(now)));}catch(e){return}
+location.reload();}
+window.addEventListener('error',function(e){
+var el=e.target,url=el&&(el.tagName==='SCRIPT'?el.src:el.tagName==='LINK'?el.href:'');
+if(busy||!url||url.indexOf(location.origin+'/_next/')!==0)return;
+busy=true;var tries=0,path=url.slice(location.origin.length);
+(function next(){tries++;
+fetch(url,{cache:'reload'}).then(function(r){return r.ok&&/javascript|css/.test(r.headers.get('content-type')||'')})
+.then(function(good){return good||tries<3?good:fetch(location.href,{cache:'reload'}).then(function(r){return r.ok?r.text():path}).then(function(h){return h.indexOf(path)<0})})
+.catch(function(){return false}).then(function(ready){
+if(ready)reload();else if(tries<20)setTimeout(next,Math.min(1000*tries,5000));});
+})();},true);})();</script>`
+
 function siteFor(host) {
   return /bixby/i.test(host) ? META.bixby : /noble/i.test(host) ? META.noble : META.norman
 }
@@ -163,7 +187,6 @@ export async function onRequest(context) {
   }
 
   const headExtra =
-    `<link rel="preconnect" href="https://unpkg.com" crossorigin>` +
     `<link rel="preconnect" href="https://a.tile.openstreetmap.org" crossorigin>` +
     `<link rel="preconnect" href="https://server.arcgisonline.com" crossorigin>` +
     `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, '\\u003c')}</script>` +
@@ -174,6 +197,7 @@ export async function onRequest(context) {
 
   return new HTMLRewriter()
     .on('title', { element(el) { el.setInnerContent(title) } })
+    .on('head', { element(el) { el.prepend(HEAL, { html: true }) } })
     .on('meta[name="description"]', setAttr('content', desc))
     .on('meta[name="theme-color"]', setAttr('content', m.theme))
     .on('meta[property="og:title"]', setAttr('content', ogTitle))
