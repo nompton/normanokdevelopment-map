@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SITES as BUNDLED_SITES, DevelopmentSite, SiteStatus } from "../data/sites";
 import { resolveMapSite } from "../data/mapSite";
+import { searchWords, hasAll, hasAny } from "../data/match";
 import { fetchParcels, fetchTenantIndex, slugFromArticles, leadSignal, ownerName, isInvestorOwned, usd, num, fmtMonth, distMeters, cleanAddr, Parcel } from "../data/atlas";
 
 // Module-level brand colour (used by SiteDetail/SiteList too). Resolved from the
@@ -712,12 +713,8 @@ function MapPage() {
     return () => { alive = false; };
   }, [search, tenantIndex, SITE.key]);
   const q = search.trim().toLowerCase();
-  // Every word somewhere (not the whole query as one phrase, which made
-  // "chick fil a" miss Chick-fil-A); one-letter words skipped unless that's all.
-  let words = q.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  if (words.some(w => w.length > 1)) words = words.filter(w => w.length > 1);
-  if (q && !words.length) words = [q];
-  const hasAll = (text: string) => { const t = text.toLowerCase(); return words.every(w => t.includes(w)); };
+  // Every word somewhere, however it's punctuated ("mcdonalds", "7brew").
+  const words = searchWords(q);
   const pinText = (s: { name: string; address: string }) => `${s.name} ${s.address}`;
   const byId = new Map(SITES.map(s => [s.id, s]));
   const tenantHits: Record<string, string> = {};
@@ -726,7 +723,7 @@ function MapPage() {
       const pin = byId.get(id);
       // A business in the building: one of the words in its name, the rest in
       // its name or the project's ("velvet nail lindsey").
-      const hit = names.find(n => words.some(w => n.toLowerCase().includes(w)) && hasAll(`${n} ${pin ? pinText(pin) : ""}`));
+      const hit = names.find(n => hasAny(n, words) && hasAll(`${n} ${pin ? pinText(pin) : ""}`, words));
       if (hit) tenantHits[id] = hit;
     }
   }
@@ -734,7 +731,7 @@ function MapPage() {
   const filteredSites = SITES.filter(s =>
     activeFilters.has(s.status) &&
     (!newOnly || isNew(s)) &&
-    (q === "" || hasAll(pinText(s)) || !!tenantHits[s.id])
+    (q === "" || hasAll(pinText(s), words) || !!tenantHits[s.id])
   );
 
   // ── FILTER MARKERS ────────────────────────────────────────────────────────
