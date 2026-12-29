@@ -212,7 +212,13 @@ function MapPage() {
   const loadSites = () => {
     setDataState("loading");
     const url = process.env.NEXT_PUBLIC_SITES_API || `${SITE.apiOrigin}/api/sites`;
-    fetch(url, { cache: "no-store" })
+    // The page itself starts this request (functions/_middleware.js); use that
+    // answer the first time, and ask again only if it didn't arrive.
+    const W = window as any;
+    const early: Promise<Response> | undefined = process.env.NEXT_PUBLIC_SITES_API ? undefined : W.__ND_SITES__;
+    W.__ND_SITES__ = undefined;
+    const ask = () => fetch(url, { cache: "no-store" });
+    (early ? early.then(r => (r.ok ? r : ask()), ask) : ask())
       .then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then(data => {
         const list = Array.isArray(data) ? data : data?.sites;
@@ -267,7 +273,7 @@ function MapPage() {
 
       L.control.zoom({ position: "bottomright" }).addTo(map);
 
-      const street = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      const street = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
         maxZoom: 19,
       });
@@ -862,7 +868,7 @@ function MapPage() {
             )}
             <a href={GRID_URL} target="_blank" rel="noopener noreferrer"
               className="hidden sm:flex items-center rounded-lg border border-white/20 bg-black/10 hover:bg-black/20 px-3 py-1.5 transition-opacity opacity-80 hover:opacity-100">
-              <img src="/grid-logo-white.png" alt="GRID Real Estate" className="h-5 object-contain" />
+              <img src="/grid-logo-white-small.png" alt="GRID Real Estate" className="h-5 object-contain" />
             </a>
             <a href={SITE.homeUrl} target="_blank" rel="noopener noreferrer"
               className="hidden sm:flex items-center rounded-lg border border-white/20 bg-black/10 hover:bg-black/20 px-3 py-1.5 transition-opacity opacity-80 hover:opacity-100">

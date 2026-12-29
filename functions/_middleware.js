@@ -4,23 +4,27 @@
 // Bixby to crawlers and social cards (which read the static HTML and can't run
 // the client-side hostname detection). It also serves /robots.txt and
 // /sitemap.xml per host — neither exists as a static file in the export.
+// `view` is the opening center and zoom, the same as data/mapSite.ts.
 const META = {
   norman: {
     name: 'Norman Development', place: 'Norman, Oklahoma', url: 'https://map.normanokdevelopment.com',
     og: 'https://normanokdevelopment.com/brand/nd-og.png',
     home: 'https://normanokdevelopment.com', icon: '/icon.png', theme: '#237c5e',
+    view: [35.2226, -97.4395, 13],
     social: ['https://www.facebook.com/normandevelopment', 'https://www.instagram.com/normanokdevelopment'],
   },
   bixby: {
     name: 'Bixby Development', place: 'Bixby, Oklahoma', url: 'https://map.bixbyokdevelopment.com',
     og: 'https://bixbyokdevelopment.com/brand/bd-og.png',
     home: 'https://bixbyokdevelopment.com', icon: '/icon-bixby.png', theme: '#c8203a',
+    view: [35.942, -95.8833, 13],
     social: ['https://www.facebook.com/bixbyokdevelopment', 'https://www.instagram.com/bixbyokdevelopment'],
   },
   noble: {
     name: 'Noble Development', place: 'Noble, Oklahoma', url: 'https://map.nobleokdevelopment.com',
     og: 'https://nobleokdevelopment.com/brand/noble-og.png',
     home: 'https://nobleokdevelopment.com', icon: '/icon-noble.png', theme: '#1e5fbf',
+    view: [35.1387, -97.3939, 14],
     social: ['https://www.facebook.com/nobleokdevelopment', 'https://www.instagram.com/nobleokdevelopment'],
   },
 }
@@ -50,6 +54,17 @@ fetch(url,{cache:'reload'}).then(function(r){return r.ok&&/javascript|css/.test(
 .catch(function(){return false}).then(function(ready){
 if(ready)reload();else if(tries<20)setTimeout(next,Math.min(1000*tries,5000));});
 })();},true);})();</script>`
+
+// What app/page.tsx loads once it's running, asked for with the page itself so a
+// phone isn't waiting on one file to learn about the next. Same addresses as there.
+const HEAD_START = ['/vendor/leaflet-1.9.4/leaflet.css', '/vendor/markercluster-1.5.3/MarkerCluster.css', '/vendor/markercluster-1.5.3/MarkerCluster.Default.css']
+  .map((h) => `<link rel="preload" as="style" href="${h}">`).join('') +
+  ['/vendor/leaflet-1.9.4/leaflet.js', '/vendor/markercluster-1.5.3/leaflet.markercluster.js']
+    .map((h) => `<link rel="preload" as="script" href="${h}">`).join('')
+function centerTile([lat, lng, z]) {
+  const n = 2 ** z, r = lat * Math.PI / 180
+  return `https://tile.openstreetmap.org/${z}/${Math.floor((lng + 180) / 360 * n)}/${Math.floor((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2 * n)}.png`
+}
 
 function siteFor(host) {
   return /bixby/i.test(host) ? META.bixby : /noble/i.test(host) ? META.noble : META.norman
@@ -187,8 +202,11 @@ export async function onRequest(context) {
   }
 
   const headExtra =
-    `<link rel="preconnect" href="https://a.tile.openstreetmap.org" crossorigin>` +
-    `<link rel="preconnect" href="https://server.arcgisonline.com" crossorigin>` +
+    `<link rel="preconnect" href="https://tile.openstreetmap.org">` +
+    HEAD_START +
+    (isPreview ? '' : `<script>window.__ND_SITES__=fetch(${JSON.stringify(`${m.home}/api/sites`)},{cache:'no-store'});window.__ND_SITES__.catch(function(){})</script>`) +
+    // The picture under the middle of the opening view, whatever the screen size.
+    (url.searchParams.get('v') || url.searchParams.get('site') ? '' : `<link rel="preload" as="image" fetchpriority="high" href="${centerTile(m.view)}">`) +
     `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, '\\u003c')}</script>` +
     `<link rel="canonical" href="${esc(canonical)}">` +
     (isPreview

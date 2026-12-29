@@ -35,8 +35,8 @@ export const MAP_SITES: Record<MapSiteKey, MapSiteConfig> = {
     center: [35.2226, -97.4395],
     zoom: 13,
     brand: "#237c5e",
-    logo: "/logo.png",
-    icon: "/icon.png",
+    logo: "/logo-small.png",
+    icon: "/icon-96.png",
     parcelService:
       "https://services.arcgis.com/rt1leD4Hj3sLGHNL/arcgis/rest/services/Parcels/FeatureServer/1",
   },
