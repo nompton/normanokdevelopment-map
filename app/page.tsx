@@ -1202,7 +1202,7 @@ function ParcelFacts({ site, articleShared }: { site: DevelopmentSite; articleSh
 const NEWS_IMG = /^(https:\/\/(?:www\.)?(?:norman|bixby|noble)okdevelopment\.com)(\/img\/[^?#]+)/;
 function panelPhoto(src: string): string {
   const m = NEWS_IMG.exec(src);
-  return m ? `${m[1]}/cdn-cgi/image/width=640,fit=scale-down,format=auto,quality=80,onerror=redirect${m[2]}` : src;
+  return m ? `${m[1]}/cdn-cgi/image/width=640,fit=scale-down,format=auto,quality=60,onerror=redirect${m[2]}` : src;
 }
 
 function SitePhoto({ src, alt, href }: { src: string; alt: string; href?: string }) {
