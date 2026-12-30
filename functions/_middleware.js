@@ -28,6 +28,9 @@ const META = {
     social: ['https://www.facebook.com/nobleokdevelopment', 'https://www.instagram.com/nobleokdevelopment'],
   },
 }
+// Crawlers that copy pages to train AI or resell what they collect. Same list as the
+// news site's functions/utils/guard.js.
+const UNWANTED = ['GPTBot', 'ClaudeBot', 'anthropic-ai', 'Google-Extended', 'Applebot-Extended', 'Meta-ExternalAgent', 'Bytespider', 'CCBot', 'Amazonbot', 'PetalBot', 'DeepSeekBot', 'PanguBot', 'cohere-ai', 'cohere-training-data-crawler', 'Diffbot', 'AI2Bot', 'Ai2Bot-Dolma', 'omgili', 'omgilibot', 'ImagesiftBot', 'img2dataset', 'Timpibot', 'FirecrawlAgent', 'Crawl4AI', 'ApifyBot', 'SemrushBot', 'AhrefsBot', 'MJ12bot', 'DotBot', 'DataForSeoBot', 'BLEXBot', 'Baiduspider']
 const setAttr = (attr, value) => ({ element(el) { el.setAttribute(attr, value) } })
 const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
@@ -106,6 +109,9 @@ export async function onRequest(context) {
     url.hostname = host.slice(4)
     return Response.redirect(url.toString(), 301)
   }
+  // The project's own address skips Cloudflare's bot rules, which belong to the real
+  // domains, so it only forwards. (Previews of one build have longer addresses.)
+  if (/^(main\.)?normanokdevelopment-map\.pages\.dev$/.test(host)) return Response.redirect(META.norman.url + url.pathname + url.search, 308)
   const m = siteFor(host)
   const isPreview = host.endsWith('.pages.dev')
 
@@ -113,7 +119,7 @@ export async function onRequest(context) {
   if (url.pathname === '/robots.txt') {
     const body = isPreview
       ? `User-agent: *\nDisallow: /\n`
-      : `User-agent: *\nAllow: /\n\nSitemap: ${m.url}/sitemap.xml\n`
+      : `User-agent: *\nAllow: /\n\n${UNWANTED.map((b) => `User-agent: ${b}\n`).join('')}Disallow: /\n\nSitemap: ${m.url}/sitemap.xml\n`
     return new Response(body, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' } })
   }
 
