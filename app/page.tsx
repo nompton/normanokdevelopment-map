@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { SITES as BUNDLED_SITES, DevelopmentSite, SiteStatus } from "../data/sites";
 import { resolveMapSite } from "../data/mapSite";
 import { searchWords, hasAll, hasAny } from "../data/match";
+import { likelySlip } from "../data/signup";
 import { fetchParcels, fetchTenantIndex, slugFromArticles, leadSignal, ownerName, isInvestorOwned, usd, num, fmtMonth, distMeters, cleanAddr, Parcel } from "../data/atlas";
 
 // Module-level brand colour (used by SiteDetail/SiteList too). Resolved from the
@@ -1612,10 +1613,18 @@ function NewsletterSignup() {
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [error, setError] = useState("");
+  const asked = useRef(""); // the address already questioned: a second press keeps it
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    const better = likelySlip(email);
+    if (better && asked.current !== email) {
+      asked.current = email;
+      setState("error");
+      setError(`Did you mean ${better}? Fix it, or press Subscribe again to keep yours.`);
+      return;
+    }
     setState("sending");
     try {
       const res = await fetch(`${SITE.apiOrigin}/api/newsletter/subscribe`, {
@@ -1627,6 +1636,9 @@ function NewsletterSignup() {
         const data = await res.json().catch(() => ({}));
         throw new Error(data?.error || "failed");
       }
+      // Both names, as on the news sites: the total, and which form it was.
+      track("sign_up", { method: "newsletter", form: "map" });
+      track("newsletter_map", {});
       setState("done");
       setEmail("");
     } catch (err: any) {
@@ -1646,6 +1658,7 @@ function NewsletterSignup() {
           <form onSubmit={submit} className="flex gap-1.5">
             <input
               type="email"
+              aria-label="Email address"
               autoComplete="email"
               required
               value={email}
@@ -1663,7 +1676,7 @@ function NewsletterSignup() {
               {state === "sending" ? "…" : "Subscribe"}
             </button>
           </form>
-          {error && <p className="mt-1 text-[11px] text-red-600">{error}</p>}
+          {error && <p role="alert" className="mt-1 text-[11px] text-red-600">{error}</p>}
         </>
       )}
     </div>
