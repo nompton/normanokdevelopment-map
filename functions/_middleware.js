@@ -28,9 +28,9 @@ const META = {
     social: ['https://www.facebook.com/nobleokdevelopment', 'https://www.instagram.com/nobleokdevelopment'],
   },
 }
-// Crawlers that copy pages to train AI or resell what they collect. Same list as the
-// news site's functions/utils/guard.js.
-const UNWANTED = ['GPTBot', 'ClaudeBot', 'anthropic-ai', 'Google-Extended', 'Applebot-Extended', 'Meta-ExternalAgent', 'Bytespider', 'CCBot', 'Amazonbot', 'PetalBot', 'DeepSeekBot', 'PanguBot', 'cohere-ai', 'cohere-training-data-crawler', 'Diffbot', 'AI2Bot', 'Ai2Bot-Dolma', 'omgili', 'omgilibot', 'ImagesiftBot', 'img2dataset', 'Timpibot', 'FirecrawlAgent', 'Crawl4AI', 'ApifyBot', 'SemrushBot', 'AhrefsBot', 'MJ12bot', 'DotBot', 'DataForSeoBot', 'BLEXBot', 'Baiduspider']
+// Crawlers that resell what they collect, and SEO tools. Same list as the news site's
+// functions/utils/guard.js. AI crawlers are welcome, so they aren't on it.
+const UNWANTED = ['Diffbot', 'omgili', 'omgilibot', 'ImagesiftBot', 'img2dataset', 'FirecrawlAgent', 'Crawl4AI', 'ApifyBot', 'SemrushBot', 'AhrefsBot', 'MJ12bot', 'DotBot', 'DataForSeoBot', 'BLEXBot', 'Baiduspider']
 const setAttr = (attr, value) => ({ element(el) { el.setAttribute(attr, value) } })
 const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
