@@ -34,6 +34,22 @@ const UNWANTED = ['Diffbot', 'omgili', 'omgilibot', 'ImagesiftBot', 'img2dataset
 const setAttr = (attr, value) => ({ element(el) { el.setAttribute(attr, value) } })
 const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
+// Tells the news site's error log (its admin's Today page) when the map itself breaks:
+// our own scripts only, not browser add-ons or a reader's connection. Same rules as
+// window.__oops in the news site's index.html.
+const OOPS = `<script>(function(){
+var sent=[],ours=location.origin+'/_next/',to=/^https:\\/\\/map\\./.test(location.origin)&&location.origin.replace('//map.','//')+'/api/page-error';
+var SKIP=/^\\s*[{<]|^(Error|\\[object Object\\])?$|Failed to fetch|Load failed|NetworkError|network connection|abort|cancell?ed|ResizeObserver|^Script error|Minified React error #(418|423|425)/i;
+window.__oops=function(err){try{
+var msg=String((err&&err.message)||err||'').slice(0,300);
+if(sent.length>=3||sent.indexOf(msg)>=0||SKIP.test(msg))return;sent.push(msg);
+var at=String((err&&err.stack)||'').match(/\\/_next\\/[^\\s)]+:\\d+:\\d+/);
+if(to)navigator.sendBeacon(to,JSON.stringify({msg:msg,at:at?at[0]:'',path:'/map'}));
+}catch(e){}};
+window.addEventListener('error',function(e){if(e.filename&&e.filename.indexOf(ours)===0)window.__oops(e.error||e.message)});
+window.addEventListener('unhandledrejection',function(e){if(e.reason&&String(e.reason.stack).indexOf(ours)>=0)window.__oops(e.reason)});
+})();</script>`
+
 // Recover from a deploy: for a minute or so after one, the page can come from one
 // version and its scripts or styles from the other, which answers "not found"
 // and leaves a blank or unstyled map. When one of our files fails, wait until it
@@ -44,7 +60,7 @@ const HEAL = `<script>(function(){
 var busy=false,KEY='nd_map_heal';
 function reload(){try{var now=Date.now();
 var past=JSON.parse(sessionStorage.getItem(KEY)||'[]').filter(function(t){return now-t<600000});
-if(past.length>=3)return;
+if(past.length>=3){window.__oops('Its scripts kept failing to load');return}
 sessionStorage.setItem(KEY,JSON.stringify(past.concat(now)));}catch(e){return}
 location.reload();}
 window.addEventListener('error',function(e){
@@ -221,7 +237,7 @@ export async function onRequest(context) {
 
   return new HTMLRewriter()
     .on('title', { element(el) { el.setInnerContent(title) } })
-    .on('head', { element(el) { el.prepend(HEAL, { html: true }) } })
+    .on('head', { element(el) { el.prepend(OOPS + HEAL, { html: true }) } })
     .on('meta[name="description"]', setAttr('content', desc))
     .on('meta[name="theme-color"]', setAttr('content', m.theme))
     .on('meta[property="og:title"]', setAttr('content', ogTitle))

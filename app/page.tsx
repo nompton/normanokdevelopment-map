@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { SITES as BUNDLED_SITES, DevelopmentSite, SiteStatus } from "../data/sites";
+import type { DevelopmentSite, SiteStatus } from "../data/sites";
 import { resolveMapSite } from "../data/mapSite";
 import { searchWords, hasAll, hasAny } from "../data/match";
 import { likelySlip } from "../data/signup";
@@ -188,9 +188,8 @@ function MapPage() {
   const [showParcels, setShowParcels] = useState(false);
   const [parcelLoading, setParcelLoading] = useState(false);
   const [showGrid, setShowGrid]     = useState(false);
-  // Bundled data/sites.ts is Norman-only, so only use it as an offline fallback
-  // for the Norman build; other cities start empty until the API answers.
-  const [SITES, setSITES]           = useState<DevelopmentSite[]>(SITE.key === "norman" ? BUNDLED_SITES : []);
+  const [SITES, setSITES]           = useState<DevelopmentSite[]>([]);
+  const [mapFailed, setMapFailed]   = useState(false); // the map software itself didn't load
   const [mapReady, setMapReady]     = useState(false);
   const [dataState, setDataState]   = useState<"loading" | "ok" | "error">("loading");
   const [locating, setLocating]     = useState(false);
@@ -210,7 +209,8 @@ function MapPage() {
   // Pull sites from the news-site backend so they can be managed from one admin.
   // Track loading/error so a blank map can explain itself (e.g. the backend being
   // unreachable) and offer a retry, instead of silently showing zero projects.
-  const loadSites = () => {
+  // A miss is tried twice more by itself before the reader is told.
+  const loadSites = (again = 0) => {
     setDataState("loading");
     const url = process.env.NEXT_PUBLIC_SITES_API || `${SITE.apiOrigin}/api/sites`;
     // The page itself starts this request (functions/_middleware.js); use that
@@ -229,7 +229,12 @@ function MapPage() {
         if (Array.isArray(list)) setSITES(list.map((s: DevelopmentSite) => (STATUS_CONFIG[s.status] ? s : { ...s, status: "proposed" as SiteStatus })));
         setDataState("ok");
       })
-      .catch(() => setDataState("error"));
+      .catch((e) => {
+        if (again < 2) { setTimeout(() => loadSites(again + 1), 2000 * (again + 1)); return; }
+        setDataState("error");
+        // A number is an answer from our server; anything else is the reader's connection.
+        if (/^\d+$/.test(e?.message)) (window as any).__oops?.(`The pins answered ${e.message}`);
+      });
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { loadSites(); }, []);
@@ -371,7 +376,7 @@ function MapPage() {
       if (W.L && !W.L.markerClusterGroup) {
         await loadScript("/vendor/markercluster-1.5.3/leaflet.markercluster.js");
       }
-      if (W.L) initMap(W.L);
+      if (W.L) initMap(W.L); else setMapFailed(true);
     })();
     return () => { mapInstanceRef.current?.remove(); mapInstanceRef.current = null; };
   }, []);
@@ -906,7 +911,7 @@ function MapPage() {
                 onSearch={setSearch} onToggleFilter={toggleFilter}
                 onToggleAll={() => setActiveFilters(p => p.size === ALL_STATUSES.length ? new Set() : new Set(ALL_STATUSES))}
                 onSelect={flyTo}
-                dataState={dataState} onRetry={loadSites}
+                dataState={dataState} onRetry={() => loadSites()}
                 geoState={geoState} onGoToAddress={goToAddress} anchor={anchor} onClearAnchor={clearAnchor}
                 newCount={newCount} newOnly={newOnly} onToggleNew={toggleNewOnly}
               />
@@ -917,6 +922,14 @@ function MapPage() {
         {/* Map — always fills remaining space */}
         <div className="relative flex-1 min-h-0">
           <div ref={mapRef} className="w-full h-full" />
+
+          {/* On a phone the list is tucked away, so say on the map itself that something is missing. */}
+          {(mapFailed || (dataState === "error" && SITES.length === 0)) && (
+            <div role="alert" className="absolute left-1/2 top-16 z-[1000] w-[min(20rem,calc(100%-2rem))] -translate-x-1/2 rounded-xl border border-black/10 bg-white p-4 text-center text-sm text-neutral-800 shadow-lg">
+              <p>{mapFailed ? "The map didn’t load." : "The projects didn’t load."} Check your connection and try again.</p>
+              <button onClick={() => (mapFailed ? window.location.reload() : loadSites())} className="mt-3 rounded-full px-5 py-2 font-semibold text-white" style={{ background: BRAND }}>Try again</button>
+            </div>
+          )}
 
           {/* Key: what the pin colours mean. Only the stages that have pins. */}
           {(() => {
@@ -1012,7 +1025,7 @@ function MapPage() {
                     onSearch={setSearch} onToggleFilter={toggleFilter}
                     onToggleAll={() => setActiveFilters(p => p.size === ALL_STATUSES.length ? new Set() : new Set(ALL_STATUSES))}
                     onSelect={(site) => { flyTo(site); setSheet("detail"); }}
-                    dataState={dataState} onRetry={loadSites}
+                    dataState={dataState} onRetry={() => loadSites()}
                     geoState={geoState} onGoToAddress={goToAddress} anchor={anchor} onClearAnchor={clearAnchor}
                 newCount={newCount} newOnly={newOnly} onToggleNew={toggleNewOnly}
                   />
