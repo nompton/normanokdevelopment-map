@@ -17,6 +17,7 @@ export interface Parcel {
   lat?: number | null;
   lng?: number | null;
   salePrice?: number | null;
+  saleParcels?: number | null; // how many parcels that price covered, when more than one
   saleDate?: string | null;
   sqft?: number | null;
   pricePerSqft?: number | null;
@@ -131,7 +132,7 @@ export function leadSignal(p: Parcel): Lead | null {
   }
   if (p.salePrice) {
     const bits = [p.saleDate ? fmtMonth(p.saleDate) : null, isInvestorOwned(p) ? "investor buyer" : null].filter(Boolean);
-    return { kind: "sale", icon: "💰", tone: "green", label: `Last sold for ${usdShort(p.salePrice)}`, detail: bits.join(" · "), date: p.saleDate || "" };
+    return { kind: "sale", icon: "💰", tone: "green", label: p.saleParcels && p.saleParcels > 1 ? `Sold with ${p.saleParcels - 1} other ${p.saleParcels === 2 ? "lot" : "lots"} for ${usdShort(p.salePrice)}` : `Last sold for ${usdShort(p.salePrice)}`, detail: bits.join(" · "), date: p.saleDate || "" };
   }
   if (p.owner) {
     return { kind: "owner", icon: "🏢", tone: "neutral", label: ownerName(p.owner) || p.owner, detail: isInvestorOwned(p) ? "Investor-owned" : "Owner of record", date: "" };

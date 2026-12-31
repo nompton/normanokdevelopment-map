@@ -1140,7 +1140,7 @@ function ParcelFacts({ site, articleShared }: { site: DevelopmentSite; articleSh
     : { borderColor: "rgba(0,0,0,0.1)", background: "rgba(0,0,0,0.02)", color: "#374151" };
   const facts: [string, string | null][] = [
     ["Owner", p.owner ? `${ownerName(p.owner)}${isInvestorOwned(p) ? " · investor-owned" : ""}` : null],
-    ["Last sale", p.salePrice ? `${usd(p.salePrice)}${p.saleDate ? " · " + fmtMonth(p.saleDate) : ""}` : null],
+    ["Last sale", p.salePrice ? `${usd(p.salePrice)}${p.saleParcels && p.saleParcels > 1 ? ` for ${p.saleParcels} lots` : ""}${p.saleDate ? " · " + fmtMonth(p.saleDate) : ""}` : null],
     ["Building", p.sqft ? `${num(p.sqft)} sq ft` : null],
     ["Assessed", usd(p.marketValue)],
   ];
