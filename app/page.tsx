@@ -5,6 +5,7 @@ import type { DevelopmentSite, SiteStatus } from "../data/sites";
 import { resolveMapSite } from "../data/mapSite";
 import { searchWords, hasAll, hasAny } from "../data/match";
 import { likelySlip } from "../data/signup";
+import { BackCloses, keepAddress } from "../data/backCloses";
 import { fetchParcels, fetchTenantIndex, slugFromArticles, leadSignal, ownerName, isInvestorOwned, usd, num, fmtMonth, distMeters, cleanAddr, Parcel } from "../data/atlas";
 
 // Module-level brand colour (used by SiteDetail/SiteList too). Resolved from the
@@ -32,6 +33,7 @@ const ALL_STATUSES = Object.keys(STATUS_CONFIG) as SiteStatus[];
 function quietUrl(u: URL) {
   const w = window as any;
   const href = u.toString().replace(/%2C/gi, ",");
+  keepAddress(href);
   if (href === window.location.href) return;
   if (w.__quietReplace) w.__quietReplace(window.history.state, "", href);
   else window.history.replaceState(window.history.state, "", href);
@@ -437,6 +439,10 @@ function MapPage() {
     typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("site") : null
   );
   const deepLinkApplied = useRef(false);
+  // A pin opened by a link (from a news story, say): Back should return to that story,
+  // not close the sheet, until the reader closes it and opens something themselves.
+  const openedByLink = useRef(false);
+  useEffect(() => { if (sheet === "hidden") openedByLink.current = false; }, [sheet]);
 
   // Open the deep-linked project once its data is available. Norman's sites are
   // bundled and present on first render; other cities arrive from the API.
@@ -451,6 +457,7 @@ function MapPage() {
     if (!s && dataState === "loading") return;
     deepLinkApplied.current = true;
     if (s) {
+      openedByLink.current = true;
       setSelected(s);
       setSheet("detail");
       // flyTo needs a laid-out map; in a hidden/zero-size tab Leaflet computes a
@@ -999,6 +1006,7 @@ function MapPage() {
           )}
 
           {/* Mobile bottom sheet — slides up over the map */}
+          {sheetOpen && <BackCloses onClose={() => setSheet("hidden")} skip={() => openedByLink.current || window.innerWidth >= 768} />}
           <div
             className={`md:hidden absolute inset-x-0 bottom-0 bg-white rounded-t-2xl shadow-2xl flex flex-col z-[1000] transition-transform duration-300 ease-out ${sheetOpen ? "translate-y-0" : "translate-y-full"}`}
             // Fixed heights: an "auto" sheet grew upward as a pin's details filled in,
@@ -1070,6 +1078,7 @@ function MapPage() {
       {/* ── PDF MODAL ── */}
       {pdfOpen && selected?.planPdf && (
         <div className="fixed inset-0 z-[3000] bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <BackCloses onClose={() => setPdfOpen(false)} />
           <div className="bg-white rounded-t-2xl sm:rounded-2xl overflow-hidden w-full sm:max-w-4xl h-[90vh] sm:h-[85vh] flex flex-col">
             <div className="flex items-center justify-between px-5 py-3 border-b border-black/10 shrink-0" style={sans}>
               <span className="font-semibold text-sm">{selected.name} — Site Plan</span>
