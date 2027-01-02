@@ -1248,10 +1248,24 @@ function SiteDetail({ site, articleShared, onClose, onPdf, allSites = [], onGo }
   const sans = { fontFamily: "Arial, Helvetica, sans-serif" };
   const [copied, setCopied] = useState(false);
 
-  async function copyLink() {
+  // Phones and tablets have their own share menu (Messages, Facebook, Copy).
+  const [canShare] = useState(() => typeof navigator !== "undefined" && typeof navigator.share === "function"
+    && window.matchMedia("(pointer: coarse)").matches);
+
+  async function shareLink() {
     const url = typeof window !== "undefined"
       ? `${window.location.origin}/?site=${encodeURIComponent(site.id)}`
       : "";
+    if (canShare) {
+      try {
+        await navigator.share({ title: site.name, url });
+        track("share", { method: "share_menu", content_type: "project", item_id: site.id });
+        return;
+      } catch (e) {
+        if ((e as Error)?.name === "AbortError") return; // they closed the menu
+      }
+    }
+    track("share", { method: "copy_link", content_type: "project", item_id: site.id });
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
@@ -1289,12 +1303,14 @@ function SiteDetail({ site, articleShared, onClose, onPdf, allSites = [], onGo }
             </button>
           ))}
         <button
-          onClick={copyLink}
+          onClick={shareLink}
           className="mt-2 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors hover:bg-black/[0.03]"
           style={{ borderColor: `${BRAND}55`, color: BRAND }}
           aria-live="polite">
           {copied ? (
             <><svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>Link copied</>
+          ) : canShare ? (
+            <><svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15V3M8 7l4-4 4 4" /><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" /></svg>Share</>
           ) : (
             <><svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" /><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" /></svg>Copy link</>
           )}
