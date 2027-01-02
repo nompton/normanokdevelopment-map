@@ -11,21 +11,20 @@ const META = {
     og: 'https://normanokdevelopment.com/brand/nd-og.png',
     home: 'https://normanokdevelopment.com', icon: '/icon.png', theme: '#237c5e',
     view: [35.2226, -97.4395, 13],
-    social: ['https://www.facebook.com/normandevelopment', 'https://www.instagram.com/normanokdevelopment'],
+    social: ['https://www.facebook.com/normandevelopment', 'https://www.instagram.com/normandevelopment'],
   },
   bixby: {
     name: 'Bixby Development', place: 'Bixby, Oklahoma', url: 'https://map.bixbyokdevelopment.com',
     og: 'https://bixbyokdevelopment.com/brand/bd-og.png',
     home: 'https://bixbyokdevelopment.com', icon: '/icon-bixby.png', theme: '#c8203a',
     view: [35.942, -95.8833, 13],
-    social: ['https://www.facebook.com/bixbyokdevelopment', 'https://www.instagram.com/bixbyokdevelopment'],
+    social: ['https://www.facebook.com/bixbydevelopment', 'https://www.instagram.com/bixbydevelopment'],
   },
   noble: {
     name: 'Noble Development', place: 'Noble, Oklahoma', url: 'https://map.nobleokdevelopment.com',
     og: 'https://nobleokdevelopment.com/brand/noble-og.png',
     home: 'https://nobleokdevelopment.com', icon: '/icon-noble.png', theme: '#1e5fbf',
     view: [35.1387, -97.3939, 14],
-    social: ['https://www.facebook.com/nobleokdevelopment', 'https://www.instagram.com/nobleokdevelopment'],
   },
 }
 // Crawlers that resell what they collect, and SEO tools. Same list as the news site's
