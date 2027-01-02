@@ -184,19 +184,22 @@ export async function onRequest(context) {
   // The static build bakes in Norman's icon everywhere; use this city's, or the
   // project's story photo (from /api/sites `image`) for a pin deep link.
   const iconUrl = m.url + m.icon
-  const projImage = proj && /^https:\/\//.test(proj.image || '') ? proj.image : ''
+  // The news site's photo as a 1200×630 JPEG, the same copy its own pages share:
+  // covers are WebP, which Messages on older iPhones and WhatsApp don't show.
+  const photo = proj && String(proj.image || '').startsWith(`${m.home}/img/`) ? proj.image.slice(m.home.length).split('?')[0] : ''
+  const projImage = photo
+    ? `${m.home}/cdn-cgi/image/width=1200,height=630,fit=cover,gravity=auto,format=jpeg,quality=80,onerror=redirect${photo}`
+    : proj && /^https:\/\//.test(proj.image || '') ? proj.image
+      // No photo: a picture with the project's name and stage (the news repo's workers/share-card).
+      : proj ? `${m.home}/share-card/latest/${encodeURIComponent(proj.id)}.png` : ''
   // The plain map shares the city's 1200×630 brand card (a 512² icon only
   // gets Facebook's small square preview).
   const ogImage = projImage || m.og || iconUrl
   const ogImageAlt = projImage ? proj.name : `${m.name} Map`
-  // Story photo URLs carry their size (/img/posts/…?w=1500&h=1000). Declaring it
-  // lets Facebook render the large card on the very first share; without a
-  // size we drop the tags rather than claim the icon's 512².
-  let imgW = m.og ? '1200' : '512', imgH = m.og ? '630' : '512'
-  if (projImage) {
-    try { const q = new URL(projImage).searchParams; imgW = /^\d+$/.test(q.get('w') || '') ? q.get('w') : ''; imgH = /^\d+$/.test(q.get('h') || '') ? q.get('h') : '' } catch { imgW = imgH = '' }
-    if (!imgW || !imgH) imgW = imgH = ''
-  }
+  // Declaring the size lets Facebook render the large card on the very first
+  // share. A photo from somewhere else has no known size, so the tags go.
+  const sized = projImage ? projImage.startsWith(m.home) : !!m.og
+  const imgW = sized ? '1200' : projImage ? '' : '512', imgH = sized ? '630' : projImage ? '' : '512'
   const sizeTag = (v) => v ? setAttr('content', v) : { element(el) { el.remove() } }
 
   // Structured data: a WebApplication (the map tool) published by the local news
