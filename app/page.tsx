@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { DevelopmentSite, SiteStatus } from "../data/sites";
 import { resolveMapSite } from "../data/mapSite";
-import { searchWords, hasAll, hasAny } from "../data/match";
+import { searchWords, hasAll, hasAny, looser } from "../data/match";
 import { likelySlip } from "../data/signup";
 import { BackCloses, keepAddress } from "../data/backCloses";
 import { fetchParcels, fetchTenantIndex, slugFromArticles, leadSignal, ownerName, isInvestorOwned, usd, num, fmtMonth, distMeters, cleanAddr, Parcel } from "../data/atlas";
@@ -733,16 +733,27 @@ function MapPage() {
   }, [search, tenantIndex, SITE.key]);
   const q = search.trim().toLowerCase();
   // Every word somewhere, however it's punctuated ("mcdonalds", "7brew").
-  const words = searchWords(q);
   const pinText = (s: { name: string; address: string }) => `${s.name} ${s.address}`;
   const byId = new Map(SITES.map(s => [s.id, s]));
+  // A business in the building: one of the words in its name, the rest in
+  // its name or the project's ("velvet nail lindsey").
+  const tenantIn = (id: string, names: string[], ws: string[]) => {
+    const pin = byId.get(id);
+    return names.find(n => hasAny(n, ws) && hasAll(`${n} ${pin ? pinText(pin) : ""}`, ws));
+  };
+  const findsAny = (ws: string[]) => SITES.some(s => hasAll(pinText(s), ws)) ||
+    Object.entries(tenantIndex || {}).some(([id, names]) => !!tenantIn(id, names, ws));
+  let words = searchWords(q);
+  let instead = "";
+  // Nothing by that name: try the name inside a question, or its right spelling.
+  if (q.length >= 4 && SITES.length && !findsAny(words)) {
+    const other = looser(q, SITES);
+    if (other && findsAny(other)) { words = other; instead = other.join(" "); }
+  }
   const tenantHits: Record<string, string> = {};
   if (q.length >= 3 && tenantIndex) {
     for (const [id, names] of Object.entries(tenantIndex)) {
-      const pin = byId.get(id);
-      // A business in the building: one of the words in its name, the rest in
-      // its name or the project's ("velvet nail lindsey").
-      const hit = names.find(n => hasAny(n, words) && hasAll(`${n} ${pin ? pinText(pin) : ""}`, words));
+      const hit = tenantIn(id, names, words);
       if (hit) tenantHits[id] = hit;
     }
   }
@@ -815,7 +826,7 @@ function MapPage() {
   // while the list follows the map, otherwise the whole map.
   const countBase = followMap ? SITES.filter(inView) : SITES;
   const stageCounts = countBase.reduce((m, s) => { m[s.status] = (m[s.status] || 0) + 1; return m; }, {} as Record<string, number>);
-  const listMode = { followMap, inViewOnly, searching, totalMatching: filteredSites.length, viewport, stageCounts };
+  const listMode = { followMap, inViewOnly, searching, totalMatching: filteredSites.length, instead, viewport, stageCounts };
 
   // Hovering a row in the list points out its pin on the map (when the pin is
   // drawn on its own rather than folded into a cluster bubble).
@@ -1407,6 +1418,7 @@ type ListMode = {
   inViewOnly: boolean;    // reader's preference (a search overrides it)
   searching: boolean;
   totalMatching: number;  // sites passing the filters/search, anywhere
+  instead: string;        // the words searched when the reader's own found nothing
   viewport: unknown;
   stageCounts: Record<string, number>; // pins per stage, in view or overall
 };
@@ -1547,6 +1559,9 @@ function SiteList({ filteredSites, allSites, listMode, onToggleInView, onHover, 
               </p>
             )}
           </div>
+        )}
+        {listMode.instead && filteredSites.length > 0 && (
+          <p className="px-4 py-2 border-b border-black/5 text-xs text-black/70" role="status">Nothing matches “{search.trim()}”. Showing results for <strong>{listMode.instead}</strong>.</p>
         )}
         {filteredSites.length === 0 && (
           allSites.length === 0 && dataState === "loading" ? (
